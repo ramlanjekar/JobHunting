@@ -1,0 +1,21 @@
+{
+  "name": "jobhunting-new",
+  "version": "1.0.0",
+  "description": "Personal job search: CV extraction, ATS job discovery, assisted applying (never auto-submits), and tracking.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "scan": "node src/scan.mjs",
+    "tracker": "node src/tracker.mjs",
+    "apply": "node src/apply.mjs",
+    "cv": "node src/cv-extract.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "js-yaml": "^4.1.0",
+    "pdfjs-dist": "^4.10.38",
+    "playwright": "^1.50.0"
+  }
+}

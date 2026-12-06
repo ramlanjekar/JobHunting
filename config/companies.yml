@@ -1,0 +1,318 @@
+# Companies to scan. Each needs a public job board on Greenhouse, Lever, Ashby or Workable.
+# The provider is detected from careers_url. Set enabled: false to pause one.
+# Add a company: find its board URL (e.g. https://jobs.ashbyhq.com/<slug>) and add an entry.
+
+companies:
+
+  # -- India / Pune --
+  - name: Sarvam AI
+    careers_url: https://jobs.ashbyhq.com/sarvam
+    notes: Indic LLMs. Bengaluru/Delhi/Mumbai.
+
+  - name: Composio
+    careers_url: https://jobs.ashbyhq.com/composio
+    notes: Agent tooling. SF + Bangalore.
+
+  - name: Lyzr
+    careers_url: https://jobs.ashbyhq.com/lyzr
+    notes: Agent platform. Many India roles.
+
+  - name: Atlan
+    careers_url: https://jobs.ashbyhq.com/atlan
+    notes: Data/AI governance. India + remote.
+
+  - name: Druva
+    careers_url: https://job-boards.greenhouse.io/druva
+    notes: Pune office.
+
+  - name: PubMatic
+    careers_url: https://job-boards.greenhouse.io/pubmatic
+    notes: Pune office.
+
+  - name: Zscaler
+    careers_url: https://job-boards.greenhouse.io/zscaler
+    notes: Pune + Bengaluru.
+
+  - name: Rubrik
+    careers_url: https://job-boards.greenhouse.io/rubrik
+    notes: Pune + Bengaluru.
+
+  - name: New Relic
+    careers_url: https://job-boards.greenhouse.io/newrelic
+    notes: India offices.
+
+  - name: Observe.AI
+    careers_url: https://job-boards.greenhouse.io/observeai
+    notes: Voice AI. Bengaluru.
+
+  - name: Mindtickle
+    careers_url: https://jobs.lever.co/mindtickle
+    notes: Pune HQ.
+
+  - name: Paytm
+    careers_url: https://jobs.lever.co/paytm
+    notes: Some Pune roles.
+
+  - name: Meesho
+    careers_url: https://jobs.lever.co/meesho
+    notes: Bengaluru, some remote.
+
+  # -- Global AI companies (mostly remote-friendly; carried over from your earlier list) --
+  - name: Anthropic
+    careers_url: https://job-boards.greenhouse.io/anthropic
+
+  - name: PolyAI
+    careers_url: https://job-boards.eu.greenhouse.io/polyai
+
+  - name: Parloa
+    careers_url: https://jobs.ashbyhq.com/parloa
+
+  - name: Intercom
+    careers_url: https://job-boards.greenhouse.io/intercom
+
+  - name: Hume AI
+    careers_url: https://job-boards.greenhouse.io/humeai
+
+  - name: ElevenLabs
+    careers_url: https://jobs.ashbyhq.com/elevenlabs
+
+  - name: Deepgram
+    careers_url: https://jobs.ashbyhq.com/deepgram
+
+  - name: Vapi
+    careers_url: https://jobs.ashbyhq.com/vapi
+
+  - name: Bland AI
+    careers_url: https://jobs.ashbyhq.com/bland
+
+  - name: Airtable
+    careers_url: https://job-boards.greenhouse.io/airtable
+
+  - name: Vercel
+    careers_url: https://job-boards.greenhouse.io/vercel
+
+  - name: Temporal
+    careers_url: https://jobs.ashbyhq.com/temporal
+
+  - name: Arize AI
+    careers_url: https://job-boards.greenhouse.io/arizeai
+
+  - name: RunPod
+    careers_url: https://jobs.ashbyhq.com/runpod
+
+  - name: Weights & Biases (CoreWeave)
+    careers_url: https://job-boards.greenhouse.io/coreweave
+
+  - name: Glean
+    careers_url: https://job-boards.greenhouse.io/gleanwork
+
+  - name: Ada
+    careers_url: https://job-boards.greenhouse.io/ada18
+
+  - name: Sierra
+    careers_url: https://jobs.ashbyhq.com/sierra
+
+  - name: Decagon
+    careers_url: https://jobs.ashbyhq.com/decagon
+
+  - name: Dialpad
+    careers_url: https://boards-api.greenhouse.io/v1/boards/dialpad/jobs
+
+  - name: Gong
+    careers_url: https://boards-api.greenhouse.io/v1/boards/gongio/jobs
+
+  - name: Speechmatics
+    careers_url: https://job-boards.greenhouse.io/speechmatics
+
+  - name: n8n
+    careers_url: https://jobs.ashbyhq.com/n8n
+
+  - name: Zapier
+    careers_url: https://jobs.ashbyhq.com/zapier
+
+  - name: Boomi
+    careers_url: https://job-boards.greenhouse.io/boomilp
+
+  - name: Cohere
+    careers_url: https://jobs.ashbyhq.com/cohere
+
+  - name: LangChain
+    careers_url: https://jobs.ashbyhq.com/langchain
+
+  - name: Pinecone
+    careers_url: https://jobs.ashbyhq.com/pinecone
+
+  - name: Mistral AI
+    careers_url: https://jobs.ashbyhq.com/mistral.ai
+
+  - name: Palantir
+    careers_url: https://jobs.lever.co/palantir
+
+  - name: Later
+    careers_url: https://job-boards.greenhouse.io/later
+
+  - name: Safari AI
+    careers_url: https://job-boards.greenhouse.io/safariai
+
+  - name: Hootsuite
+    careers_url: https://job-boards.greenhouse.io/hootsuite
+
+  - name: Klue
+    careers_url: https://jobs.ashbyhq.com/klue
+
+  - name: Glacis AI
+    careers_url: https://jobs.ashbyhq.com/glacis-ai
+
+  - name: Semios
+    careers_url: https://apply.workable.com/semios/
+
+  - name: Attio
+    careers_url: https://jobs.ashbyhq.com/attio
+
+  - name: Tinybird
+    careers_url: https://jobs.lever.co/tinybird
+
+  - name: Travelperk
+    careers_url: https://jobs.ashbyhq.com/perk
+
+  - name: Aleph Alpha
+    careers_url: https://jobs.ashbyhq.com/AlephAlpha
+
+  - name: DeepL
+    careers_url: https://jobs.ashbyhq.com/DeepL
+
+  - name: Black Forest Labs
+    careers_url: https://jobs.ashbyhq.com/black-forest-labs
+
+  - name: Helsing
+    careers_url: https://job-boards.greenhouse.io/helsing
+
+  - name: Celonis
+    careers_url: https://job-boards.greenhouse.io/celonis
+
+  - name: Contentful
+    careers_url: https://job-boards.greenhouse.io/contentful
+
+  - name: GetYourGuide
+    careers_url: https://jobs.ashbyhq.com/GetYourGuide
+
+  - name: HelloFresh
+    careers_url: https://job-boards.greenhouse.io/hellofresh
+
+  - name: N26
+    careers_url: https://job-boards.greenhouse.io/n26
+
+  - name: Trade Republic
+    careers_url: https://job-boards.greenhouse.io/traderepublicbank
+
+  - name: SumUp
+    careers_url: https://job-boards.greenhouse.io/sumup
+
+  - name: Qonto
+    careers_url: https://jobs.ashbyhq.com/qonto
+
+  - name: Forto
+    careers_url: https://jobs.ashbyhq.com/forto
+
+  - name: Lakera
+    careers_url: https://jobs.ashbyhq.com/lakera.ai
+
+  - name: Scandit
+    careers_url: https://job-boards.greenhouse.io/scandit
+
+  - name: Cradle
+    careers_url: https://jobs.ashbyhq.com/cradlebio
+
+  - name: Hugging Face
+    careers_url: https://apply.workable.com/huggingface/
+
+  - name: Photoroom
+    careers_url: https://jobs.ashbyhq.com/photoroom
+
+  - name: Pigment
+    careers_url: https://jobs.lever.co/pigment
+
+  - name: Diabolocom
+    careers_url: https://jobs.eu.lever.co/diabolocom
+
+  - name: Doctolib
+    careers_url: https://jobs.ashbyhq.com/doctolib
+
+  - name: Wayve
+    careers_url: https://jobs.ashbyhq.com/wayve
+
+  - name: Isomorphic Labs
+    careers_url: https://job-boards.greenhouse.io/isomorphiclabs
+
+  - name: PhysicsX
+    careers_url: https://job-boards.greenhouse.io/physicsx
+
+  - name: Stability AI
+    careers_url: https://job-boards.greenhouse.io/stabilityai
+
+  - name: Synthesia
+    careers_url: https://jobs.ashbyhq.com/synthesia
+
+  - name: Faculty
+    careers_url: https://jobs.ashbyhq.com/faculty
+
+  - name: Causaly
+    careers_url: https://jobs.ashbyhq.com/causaly
+
+  - name: Lovable
+    careers_url: https://jobs.ashbyhq.com/lovable
+
+  - name: Legora
+    careers_url: https://jobs.ashbyhq.com/legora
+
+  - name: Spotify
+    careers_url: https://jobs.lever.co/spotify
+
+  - name: Mollie
+    careers_url: https://jobs.ashbyhq.com/mollie
+
+  - name: Hotjar
+    careers_url: https://jobs.lever.co/contentsquare
+
+  - name: Toggl
+    careers_url: https://jobs.ashbyhq.com/toggl
+    enabled: false   # board returned 404 on 2026-12-06
+
+  - name: Doist
+    careers_url: https://jobs.ashbyhq.com/todoist-inc
+
+  - name: Corti
+    careers_url: https://jobs.ashbyhq.com/corti
+
+  - name: Pleo
+    careers_url: https://jobs.ashbyhq.com/pleo
+
+  - name: Amplemarket
+    careers_url: https://job-boards.greenhouse.io/amplemarket
+
+  - name: Perplexity
+    careers_url: https://jobs.ashbyhq.com/perplexity
+
+  - name: Clay Labs
+    careers_url: https://jobs.ashbyhq.com/claylabs
+
+  - name: Runway
+    careers_url: https://jobs.ashbyhq.com/runway-ml
+
+  - name: WorkOS
+    careers_url: https://jobs.ashbyhq.com/workos
+
+  - name: Supabase
+    careers_url: https://jobs.ashbyhq.com/supabase
+
+  - name: Resend
+    careers_url: https://jobs.ashbyhq.com/resend
+
+  - name: Clerk
+    careers_url: https://jobs.ashbyhq.com/clerk
+
+  - name: Inngest
+    careers_url: https://jobs.ashbyhq.com/inngest
+
+  - name: PlanetScale
+    careers_url: https://job-boards.greenhouse.io/planetscale

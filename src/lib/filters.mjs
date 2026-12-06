@@ -1,0 +1,96 @@
+// Filters applied to every scanned job: title, location/workplace, salary, age.
+// Each returns { ok: boolean, reason?: string } so the scan can report why a job was dropped.
+
+// ---------- title ----------
+
+function keywordRegex(kw) {
+  let k = String(kw).trim();
+  let whole = false;
+  if (k.startsWith('word:')) {
+    whole = true;
+    k = k.slice(5).trim();
+  }
+  const esc = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '[\\s\\-_/]*');
+  // Short keywords ("AI", "ML") only match as whole words so "AI" never fires inside "Maintenance".
+  if (whole || k.replace(/\s/g, '').length <= 3) return new RegExp(`(^|[^A-Za-z0-9])${esc}($|[^A-Za-z0-9])`, 'i');
+  return new RegExp(esc, 'i');
+}
+
+export function buildTitleFilter(cfg = {}) {
+  const pos = (cfg.positive || []).map(keywordRegex);
+  const neg = (cfg.negative || []).map(keywordRegex);
+  return (title) => {
+    if (neg.some((r) => r.test(title))) return { ok: false, reason: 'title_negative' };
+    if (pos.length && !pos.some((r) => r.test(title))) return { ok: false, reason: 'title' };
+    return { ok: true };
+  };
+}
+
+// ---------- location ----------
+
+// Tokens of 3 chars or fewer ("US", "EU", "UK") match case-sensitively on word boundaries.
+function tokenRegex(t) {
+  const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (t.length <= 3) return new RegExp(`(^|[^A-Za-z])${esc}($|[^A-Za-z])`);
+  return new RegExp(`(^|[^A-Za-z])${esc}($|[^A-Za-z])`, 'i');
+}
+
+const REMOTE_RE = /\b(remote|anywhere|worldwide|work from home|wfh|distributed)\b/i;
+
+export function buildLocationFilter(cfg = {}) {
+  const cities = (cfg.cities || []).map(tokenRegex);
+  const r = cfg.remote || {};
+  const allowRemote = r.allow !== false;
+  const allowed = (r.allowed_regions || []).map(tokenRegex);
+  const blocked = (r.blocked_regions || []).map(tokenRegex);
+  const unspecified = r.unspecified_region !== 'reject';
+  const keepUnknown = cfg.keep_unknown_location === true;
+
+  return (job) => {
+    const loc = job.location || '';
+    if (!loc.trim() && !job.workplace) return keepUnknown ? { ok: true } : { ok: false, reason: 'location_missing' };
+    if (cities.some((re) => re.test(loc))) return { ok: true, match: 'city' };
+
+    const isRemote = job.workplace === 'remote' || REMOTE_RE.test(loc);
+    if (!isRemote) return { ok: false, reason: 'location' };
+    if (!allowRemote) return { ok: false, reason: 'remote_disabled' };
+    if (allowed.some((re) => re.test(loc))) return { ok: true, match: 'remote_region' };
+    if (blocked.some((re) => re.test(loc))) return { ok: false, reason: 'remote_region' };
+    return unspecified ? { ok: true, match: 'remote_any' } : { ok: false, reason: 'remote_region' };
+  };
+}
+
+// ---------- salary ----------
+
+/** Annual salary in lakhs of INR (LPA), using the max of the range. null if unknown. */
+export function toLpa(salary, fx = {}) {
+  if (!salary) return null;
+  const rate = salary.currency === 'INR' ? 1 : fx[salary.currency];
+  if (!rate) return null;
+  const top = salary.max ?? salary.min;
+  return Math.round(((top * rate) / 1e5) * 10) / 10;
+}
+
+export function buildSalaryFilter(cfg = {}) {
+  const min = Number(cfg.min_lpa || 0);
+  const fx = cfg.fx_to_inr || {};
+  const keepMissing = cfg.keep_missing !== false;
+  return (job) => {
+    const lpa = toLpa(job.salary, fx);
+    job.lpa = lpa;
+    if (lpa === null) return keepMissing ? { ok: true } : { ok: false, reason: 'salary_missing' };
+    return lpa >= min ? { ok: true } : { ok: false, reason: 'salary' };
+  };
+}
+
+// ---------- posting age ----------
+
+export function buildAgeFilter(maxDays) {
+  if (!maxDays) return () => ({ ok: true });
+  const cutoff = Date.now() - maxDays * 86400000;
+  return (job) => {
+    const t = Date.parse(job.postedAt || '');
+    if (Number.isNaN(t)) return { ok: true };
+    return t >= cutoff ? { ok: true } : { ok: false, reason: 'too_old' };
+  };
+}

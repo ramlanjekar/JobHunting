@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+
+# Personal data: never commit
+config/profile.yml
+cv.md
+documents/*
+!documents/README.md
+data/*
+!data/.gitkeep
+output/
