@@ -1,167 +1,178 @@
 #!/usr/bin/env node
-// Apply assistant: opens the application form in a fresh, visible Chromium window, fills the
-// standard fields (name, email, phone, links, location, resume upload) from config/profile.yml,
-// and then hands the window to you. It NEVER clicks Submit. You review, answer the custom
-// questions, submit yourself, close the window, and it records the outcome in the tracker.
+// Apply helper: Claude decides, this script acts, in a visible browser window that stays open.
+// Used by the apply skill (.claude/skills/apply/SKILL.md); also works by hand.
 //
-//   npm run apply -- <pipeline-id>
-//   npm run apply -- https://jobs.ashbyhq.com/acme/1234
-//   npm run apply -- <id> --check     # headless dry run: report what would be filled, then exit
+//   node src/apply.mjs <pipeline-id|url> [--profile p]  open the form in a new tab and fill what the profile
+//                                                       and saved answers cover; print what is left
+//   node src/apply.mjs fields [--all]       current tab's fields (one line each; --all includes filled ones)
+//   node src/apply.mjs fill '<json>'|file|- steps: [{"sel","do":"fill|select|check|uncheck|upload|combo|click|press","value"}]
+//   node src/apply.mjs autofill             fill again from profile + answers (after "Next" on multi-page forms)
+//   node src/apply.mjs shot [file]          screenshot of the current tab
+//   node src/apply.mjs submit --yes [--label "Submit application"]   ONLY after the user said yes for this job
+//   node src/apply.mjs record [State] [--note ..]   track the current job for the profile (default Applied)
+//   node src/apply.mjs tabs | use <job>     list jobs in the window / switch the current one
+//   node src/apply.mjs remember "<phrase>|<phrase>" "<answer>"   save an answer to profiles/<p>/answers.yml
+//   node src/apply.mjs profiles | close
 //
-// Uses a throwaway browser profile: no saved logins, no cookies, nothing from your own browser.
+// Never sends on its own: `click` refuses send controls; `submit` needs --yes.
 
 import fs from 'node:fs';
 import path from 'node:path';
-import readline from 'node:readline/promises';
-import { readTsv, writeTsv, loadYaml, ROOT, nextId, today } from './lib/store.mjs';
-import { trackFromPipeline } from './tracker.mjs';
+import { readTsv, writeTsv, nextId, today, DATA } from './lib/store.mjs';
+import { loadProfile, listProfiles, saveAnswer } from './lib/profile.mjs';
+import { trackFromPipeline, normalizeState } from './tracker.mjs';
+import { siteFor } from './apply/sites.mjs';
+import { openJob, autoFill } from './apply/flow.mjs';
+import { readFields, describe } from './apply/page-fields.mjs';
+import { runPlan, submit } from './apply/actions.mjs';
+import { connect, pageFor, readState, writeState, setJob } from './apply/session.mjs';
 
-const arg = process.argv[2];
-const CHECK = process.argv.includes('--check');
-if (!arg) {
-  console.error('Usage: npm run apply -- <pipeline-id | url>');
-  process.exit(1);
-}
-
-const profile = loadYaml('config/profile.yml');
-const c = profile.candidate || {};
-const pipeline = readTsv('pipeline');
-const job = /^\d+$/.test(arg) ? pipeline.find((r) => r.id === arg) : pipeline.find((r) => r.url === arg);
-const url = job?.url || arg;
-if (!/^https:\/\//.test(url)) {
-  console.error(`Not a pipeline id or https URL: ${arg}`);
-  process.exit(1);
-}
-
-// Blocklist: companies you never want to apply to.
-const blocked = (profile.blocklist || []).map((s) => s.toLowerCase());
-if (job && blocked.some((b) => job.company.toLowerCase().includes(b))) {
-  console.error(`${job.company} is on your blocklist in config/profile.yml. Remove it there to continue.`);
-  process.exit(1);
-}
-
-// Go straight to the form page where the ATS has a predictable one.
-function formUrl(u) {
-  const x = new URL(u);
-  if (x.hostname === 'jobs.ashbyhq.com' && !x.pathname.endsWith('/application')) x.pathname += '/application';
-  else if (/jobs(\.eu)?\.lever\.co$/.test(x.hostname) && !x.pathname.endsWith('/apply')) x.pathname += '/apply';
-  return x.href;
-}
-
-const [first, ...restName] = String(c.full_name || '').split(' ');
-const VALUES = [
-  [/first.?name|given.?name|forename/i, c.first_name || first],
-  [/last.?name|surname|family.?name/i, c.last_name || restName.join(' ')],
-  [/^(full.?)?name$|full.?name|your name|legal name/i, c.full_name],
-  [/e-?mail/i, c.email],
-  [/phone|mobile|contact number/i, c.phone],
-  [/linkedin/i, c.linkedin],
-  [/github/i, c.github],
-  [/website|portfolio|personal (site|url)/i, c.portfolio],
-  [/current (company|employer)|(most )?recent employer|^company$|organi[sz]ation/i, c.current_company],
-  [/current (title|role)|job title/i, c.current_title],
-  [/location|city|where are you based|current address/i, c.location],
-  [/notice period/i, c.notice_period],
-  [/years of experience|experience \(years\)|total experience/i, c.years_experience],
-];
-
-const resume = c.resume_path ? path.resolve(ROOT, c.resume_path) : null;
-
-let chromium;
-try {
-  ({ chromium } = await import('playwright'));
-} catch {
-  console.error('Playwright is not installed. Run: npm install && npx playwright install chromium');
-  process.exit(1);
-}
-
-const browser = await chromium.launch({ headless: CHECK });
-const page = await (await browser.newContext()).newPage();
-console.log(`Opening ${formUrl(url)}`);
-await page.goto(formUrl(url), { waitUntil: 'domcontentloaded', timeout: 45000 });
-await page.waitForTimeout(2500);
-
-// Describe every visible text field with the best label we can find.
-const fields = await page.evaluate(() => {
-  const out = [];
-  const els = document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]), textarea');
-  els.forEach((el, i) => {
-    const r = el.getBoundingClientRect();
-    if (el.type !== 'file' && (r.width === 0 || r.height === 0)) return;
-    el.setAttribute('data-jh-idx', String(i));
-    const lab =
-      (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)?.innerText) ||
-      el.closest('label')?.innerText ||
-      el.getAttribute('aria-label') ||
-      el.closest('[class*=field], [class*=question], fieldset, li, div')?.querySelector('label, legend')?.innerText ||
-      '';
-    const role = el.getAttribute('role') || '';
-    if (role === 'combobox' || el.getAttribute('aria-autocomplete') || el.closest('[class*=select__]')) return; // dropdowns: leave to the user
-    out.push({
-      idx: i,
-      type: el.type,
-      labelText: lab.replace(/\s+/g, ' ').replace(/[*✱]/g, '').trim(),
-      label: [lab, el.name, el.placeholder, el.id].filter(Boolean).join(' | ').slice(0, 200),
-      required: el.required || el.getAttribute('aria-required') === 'true' || /\*/.test(lab),
-      empty: !el.value,
-    });
-  });
-  return out;
-});
-
-const filled = [];
-const leftover = [];
-for (const f of fields) {
-  const loc = page.locator(`[data-jh-idx="${f.idx}"]`);
-  if (f.type === 'file') {
-    if (resume && fs.existsSync(resume) && /resume|cv/i.test(f.label)) {
-      await loc.setInputFiles(resume).then(() => filled.push(`resume <- ${path.basename(resume)}`)).catch(() => {});
-    } else leftover.push(f);
-    continue;
+function opts(argv) {
+  const o = { _: [] };
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i].startsWith('--')) {
+      const k = argv[i].slice(2);
+      o[k] = argv[i + 1] != null && !argv[i + 1].startsWith('--') ? argv[++i] : true;
+    } else o._.push(argv[i]);
   }
-  if (!f.empty) continue;
-  // Match on the visible label; fall back to name/placeholder/id only when there is no label.
-  const labelHead = f.labelText || f.label;
-  const hit = VALUES.find(([re, v]) => v && re.test(labelHead));
-  if (hit) {
-    await loc.fill(String(hit[1])).then(() => filled.push(`${labelHead.slice(0, 40)} <- ${hit[1]}`)).catch(() => leftover.push(f));
-  } else if (f.required) leftover.push(f);
+  return o;
 }
 
-console.log(`\nFilled ${filled.length} field(s):`);
-filled.forEach((x) => console.log(`  ✓ ${x}`));
-if (leftover.length) {
-  console.log('\nStill for you (custom or required questions):');
-  leftover.forEach((f) => console.log(`  • ${f.labelText || f.label || `(unlabelled ${f.type} field)`}${f.required ? ' (required)' : ''}`));
-console.log('  • plus any dropdowns / yes-no questions on the page');
-}
-if (CHECK) {
-  console.log('\n--check: nothing submitted, nothing recorded.');
-  await browser.close();
-  process.exit(0);
-}
-console.log('\nReview everything in the browser window. Nothing has been submitted.');
-console.log('Submit it yourself if you want to apply, then close the browser window.\n');
+const [cmd, ...rest] = process.argv.slice(2);
+const o = opts(rest);
+const COMMANDS = ['fields', 'fill', 'autofill', 'shot', 'submit', 'record', 'tabs', 'use', 'remember', 'profiles', 'close'];
 
-await new Promise((resolve) => browser.on('disconnected', resolve));
+function printFill(results) {
+  [...new Set(results.map((r) => r.line))].forEach((l) => console.log(`  ${l}`));
+}
 
-const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-const ans = (await rl.question('Did you submit the application? [y/N] ')).trim().toLowerCase();
-if (ans === 'y' || ans === 'yes') {
-  if (job) {
-    const app = trackFromPipeline(job.id, 'Applied');
-    console.log(`Tracked #${app.id}: ${app.company} | ${app.role} -> Applied`);
-  } else {
-    const company = (await rl.question('Company: ')).trim();
-    const role = (await rl.question('Role: ')).trim();
-    const apps = readTsv('applications');
-    const app = { id: nextId(apps), date: today(), company, role, status: 'Applied', url, updated: today() };
-    apps.push(app);
-    writeTsv('applications', apps);
-    console.log(`Tracked #${app.id}: ${company} | ${role} -> Applied`);
+async function fillAndReport(page, profile, { label }) {
+  const r = await autoFill(page, profile);
+  if (r.closed) return console.log(`CLOSED: the posting looks closed or missing (${r.url}). Record it: node src/apply.mjs record Discarded --note "closed"`);
+  if (r.login) console.log(`SIGN-IN: the page asks for a password (${siteFor(r.url).account ? `${r.site} needs an account per company` : 'login wall'}). The user creates the account or signs in in the window; then run \`fields\`.`);
+  if (!r.fields.length) return console.log(`No form fields on ${r.url}. Look at it (shot) and click through to the form ("Apply" buttons are allowed while nothing is filled).`);
+  console.log(label);
+  console.log(`site: ${r.site}  |  ${r.url}`);
+  if (r.captcha) console.log(`captcha: ${r.captcha === 'challenge' ? 'A CHALLENGE IS SHOWING: the user solves it in the window' : 'widget on page (often invisible; may appear on submit)'}`);
+  console.log(`filled ${r.results.filter((x) => x.ok).length}:`);
+  printFill(r.results);
+  if (r.prefilled.length) {
+    console.log(`prefilled by the site (check against the profile; overwrite or clear if wrong):`);
+    r.prefilled.forEach((f) => console.log(`  ${describe(f)}`));
   }
-  rl.close();
-} else {
-  rl.close();
-  console.log('Not recorded. Run `npm run tracker -- track <id>` later if you want to keep it.');
+  console.log(r.open.length ? `open ${r.open.length} (* = required):` : 'open: none');
+  r.open.forEach((f) => console.log(`  ${describe(f)}`));
+  if (r.skipped.length) console.log(`left empty (optional, nothing in profile): ${r.skipped.map((f) => f.label).join(' · ')}`);
+  console.log(`send control: ${r.send.map((x) => `"${x}"`).join(', ') || '(none visible: multi-page form? look for "Next")'}`);
 }
+
+async function start(arg) {
+  const profile = loadProfile(o.profile);
+  const { browser, page, key, job, url } = await openJob(arg, profile, { again: !!o.again });
+  try {
+    if (o['no-fill']) return console.log(`opened ${key}: ${page.url()}`);
+    await fillAndReport(page, profile, { label: `job ${key}: ${job ? `${job.company} | ${job.title} | ${job.location}` : url}  (profile: ${profile.name})` });
+  } finally { await browser.close(); }
+}
+
+async function withPage(fn) {
+  const browser = await connect();
+  try {
+    const { page, key, job } = await pageFor(browser, o.job);
+    return await fn(page, key, job);
+  } finally { await browser.close(); }
+}
+
+function readPlan(src) {
+  if (!src) throw new Error('fill needs a plan: JSON text, a file, or - for stdin');
+  const text = src === '-' ? fs.readFileSync(0, 'utf8') : src.trim().startsWith('[') ? src : fs.readFileSync(src, 'utf8');
+  const plan = JSON.parse(text);
+  if (!Array.isArray(plan)) throw new Error('A plan is a JSON array of steps');
+  const profile = loadProfile(readState().profile || o.profile);
+  return plan.map((s) => (s.do === 'upload' && s.value === 'resume' ? { ...s, value: profile.resume } : s));
+}
+
+async function main() {
+  if (!cmd) return console.log('Usage: node src/apply.mjs <pipeline-id|url> | ' + COMMANDS.join(' | '));
+  if (!COMMANDS.includes(cmd)) return start(cmd);
+
+  switch (cmd) {
+    case 'profiles':
+      return console.log(listProfiles().map((p) => { const x = loadProfile(p); return `${p}: ${x.candidate.full_name || '?'} | résumé ${x.resume ? path.basename(x.resume) : 'MISSING'} | ${x.answers.length} saved answers`; }).join('\n') || 'No profiles. Copy profiles/example/.');
+    case 'fields':
+      return withPage(async (page) => {
+        const info = await readFields(page, { combos: siteFor(page.url()).combos });
+        console.log(`${info.url}${info.captcha ? `  captcha: ${info.captcha}` : ''}${info.login ? '  SIGN-IN PAGE' : ''}${info.closed ? '  CLOSED?' : ''}`);
+        info.fields.filter((f) => o.all || !(f.value || f.options?.some((x) => x.checked))).forEach((f) => console.log(describe(f)));
+        console.log(`send control: ${info.send.map((s) => `"${s}"`).join(', ') || '(none visible)'}`);
+      });
+    case 'fill':
+      return withPage(async (page) => printFill(await runPlan(page, readPlan(o._[0]))));
+    case 'autofill':
+      return withPage((page, key) => fillAndReport(page, loadProfile(readState().profile), { label: `job ${key} (profile: ${readState().profile})` }));
+    case 'shot':
+      return withPage(async (page, key) => {
+        const file = path.resolve(o._[0] || path.join(DATA, 'apply-shots', `${readState().profile}-${key}-${Date.now()}.png`));
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        await page.screenshot({ path: file, fullPage: !o.viewport });
+        console.log(file);
+      });
+    case 'submit':
+      if (o.yes !== true) throw new Error('submit needs --yes, and only after the user said yes to this application in chat.');
+      return withPage(async (page, key) => {
+        const r = await submit(page, { label: o.label, shot: path.join(DATA, 'apply-shots', `${readState().profile}-${key}-sent-${today()}.png`) });
+        setJob(key, { status: r.status === 'confirmed' ? 'sent' : `submit:${r.status}` });
+        console.log(`submit: ${r.status}${r.sent ? ` (pressed "${r.sent}")` : ''}  ${r.url || ''}`);
+        if (r.detail) console.log(r.detail);
+        if (r.errors?.length) console.log(`errors on page: ${r.errors.join(' · ')}`);
+        if (r.status === 'captcha') console.log('A captcha appeared: the user solves it in the window, then presses the send button themself, or tells Claude to run submit --yes again.');
+        if (r.status !== 'not-sent') console.log(`page says: ${r.snippet}\nscreenshot: ${r.shot}`);
+        if (r.status === 'confirmed') console.log('Next: node src/apply.mjs record');
+      });
+    case 'record': {
+      const s = readState();
+      const key = o.job || s.current;
+      const job = s.jobs[key];
+      if (!job) throw new Error('No current job to record.');
+      const state = normalizeState(o._[0] || 'Applied');
+      const note = [o.note, state === 'Applied' ? `applied via apply helper ${today()}` : ''].filter(Boolean).join(' | ');
+      if (job.pipelineId) {
+        const app = trackFromPipeline(job.pipelineId, state, note, s.profile);
+        console.log(`Tracked #${app.id}: ${app.company} | ${app.role} -> ${app.status} (${s.profile})`);
+      } else {
+        const apps = readTsv('applications');
+        const app = { id: nextId(apps), date: today(), company: o.company || job.company || new URL(job.url).hostname, role: o.role || job.role || '', status: state, url: job.source || job.url, notes: note, updated: today(), profile: s.profile };
+        apps.push(app);
+        writeTsv('applications', apps);
+        console.log(`Tracked #${app.id}: ${app.company} | ${app.role} -> ${state} (${s.profile})`);
+      }
+      return setJob(key, { status: state.toLowerCase() });
+    }
+    case 'tabs': {
+      const s = readState();
+      console.log(`profile: ${s.profile || '-'}  current: ${s.current || '-'}`);
+      return Object.entries(s.jobs).forEach(([k, j]) => console.log(`${k === s.current ? '>' : ' '} ${k}  ${j.status.padEnd(14)} ${j.company || ''} ${j.role ? `| ${j.role}` : ''}  ${j.url}`));
+    }
+    case 'use': {
+      const s = readState();
+      if (!s.jobs[o._[0]]) throw new Error(`No job ${o._[0]} in the window. See: node src/apply.mjs tabs`);
+      setJob(o._[0], { current: true });
+      return withPage(async (page, key) => { await page.bringToFront(); console.log(`current: ${key} ${page.url()}`); });
+    }
+    case 'remember': {
+      const [phrases, answer] = o._;
+      if (!phrases || answer == null) throw new Error('remember "<phrase>|<phrase>" "<answer>"');
+      const profile = loadProfile(o.profile || readState().profile || undefined);
+      const e = saveAnswer(profile, phrases.split('|').map((p) => p.trim()).filter(Boolean), answer, o.note);
+      return console.log(`saved for ${profile.name}: ${e.q.join(' | ')} -> ${e.a}`);
+    }
+    case 'close': {
+      const browser = await connect().catch(() => null);
+      if (browser) { await browser.contexts()[0].close().catch(() => {}); await browser.close().catch(() => {}); }
+      writeState({ profile: null, current: null, jobs: {} });
+      return console.log('closed');
+    }
+  }
+}
+
+main().catch((e) => { console.error(`Error: ${e.message}`); process.exit(1); });

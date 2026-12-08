@@ -5,12 +5,10 @@
 //
 // Adapted from the zero-auth ATS providers in career-ops (MIT, see NOTICE.md).
 
-import * as greenhouse from './greenhouse.mjs';
-import * as lever from './lever.mjs';
-import * as ashby from './ashby.mjs';
-import * as workable from './workable.mjs';
+import { greenhouse, lever, ashby, workable } from './ats.mjs';
+import * as workday from './workday.mjs';
 
-export const PROVIDERS = { greenhouse, lever, ashby, workable };
+export const PROVIDERS = { greenhouse, lever, ashby, workable, workday };
 
 /** Pick the provider from an explicit `provider:` or from the careers URL. */
 export function detectProvider(entry) {
@@ -20,6 +18,7 @@ export function detectProvider(entry) {
   if (/lever\.co/.test(u)) return 'lever';
   if (/ashbyhq\.com/.test(u)) return 'ashby';
   if (/workable\.com/.test(u)) return 'workable';
+  if (/myworkdayjobs\.com/.test(u)) return 'workday';
   return null;
 }
 

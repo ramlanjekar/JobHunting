@@ -5,19 +5,26 @@
 //
 //   npm run cv                      # every file in documents/
 //   npm run cv -- documents/me.pdf  # one file
+//   npm run cv -- --profile asha    # the CV files in profiles/asha/ (output: data/cv-text/asha/)
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, DATA } from './lib/store.mjs';
 
-const OUT = path.join(DATA, 'cv-text');
+const argv = process.argv.slice(2);
+const pi = argv.indexOf('--profile');
+const PROFILE = pi >= 0 ? argv.splice(pi, 2)[1] : null;
+const OUT = path.join(DATA, 'cv-text', ...(PROFILE ? [PROFILE] : []));
 
 async function pdfText(file) {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const doc = await pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(file)), isEvalSupported: false }).promise;
   const pages = [];
+  const links = new Set();
   for (let n = 1; n <= doc.numPages; n++) {
-    const content = await (await doc.getPage(n)).getTextContent();
+    const pg = await doc.getPage(n);
+    for (const an of await pg.getAnnotations().catch(() => [])) if (an.url) links.add(an.url.replace(/^mailto:/, ''));
+    const content = await pg.getTextContent();
     let line = '';
     let lastY = null;
     const lines = [];
@@ -33,7 +40,8 @@ async function pdfText(file) {
     lines.push(line.trim());
     pages.push(lines.filter(Boolean).join('\n'));
   }
-  return pages.join('\n\n');
+  // Links hidden behind words like "Mail" or "LinkedIn" only exist as annotations.
+  return pages.join('\n\n') + (links.size ? `\n\nLinks:\n${[...links].join('\n')}` : '');
 }
 
 async function extract(file) {
@@ -64,15 +72,17 @@ function facts(text) {
   };
 }
 
-const docsDir = path.join(ROOT, 'documents');
-const inputs = process.argv.slice(2).length
-  ? process.argv.slice(2).map((p) => path.resolve(p))
+const docsDir = PROFILE ? path.join(ROOT, 'profiles', PROFILE) : path.join(ROOT, 'documents');
+const inputs = argv.length
+  ? argv.map((p) => path.resolve(p))
   : fs.existsSync(docsDir)
-    ? fs.readdirSync(docsDir).filter((f) => !f.startsWith('.') && f !== 'README.md').map((f) => path.join(docsDir, f))
+    ? fs.readdirSync(docsDir)
+        .filter((f) => !f.startsWith('.') && f !== 'README.md' && !(PROFILE && /^(cv\.md|profile\.yml|answers\.yml)$/.test(f)) && /\.(pdf|md|txt|markdown)$/i.test(f))
+        .map((f) => path.join(docsDir, f))
     : [];
 
 if (!inputs.length) {
-  console.error('Put your CV (PDF, .md or .txt) in documents/ and run again.');
+  console.error(`Put the CV (PDF, .md or .txt) in ${path.relative(ROOT, docsDir)}/ and run again.`);
   process.exit(1);
 }
 
@@ -92,4 +102,4 @@ for (const file of inputs) {
   console.log(`- ${path.basename(file)} -> ${path.relative(ROOT, out)} (${text.length} chars)`);
   for (const [k, v] of Object.entries(f)) console.log(`    ${k}: ${Array.isArray(v) ? v.join(', ') || '-' : v || '-'}`);
 }
-console.log('\nNext: ask Claude to "run cv intake" (modes/cv-intake.md) to build cv.md and config/profile.yml.');
+console.log(`\nNext: ask Claude to "run cv intake${PROFILE ? ` for ${PROFILE}` : ''}" (modes/cv-intake.md) to build profiles/<name>/cv.md and profile.yml.`);

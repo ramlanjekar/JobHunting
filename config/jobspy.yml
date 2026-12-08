@@ -1,0 +1,78 @@
+# Job-board search via JobSpy. Results go through the same filters as the ATS scan
+# (config/search.yml) and land in data/pipeline.tsv with source "jobspy:<site>".
+#
+#   npm run scan                                  # ATS boards + these searches (when enabled)
+#   npm run scan -- --source jobspy               # only these searches
+#   npm run scan -- --source jobspy --sites seek  # override the sites for one run
+#   npm run scan -- --source ats                  # only the company boards
+#
+# Public pages only: never uses your LinkedIn login. LinkedIn rate-limits heavy scraping,
+# so keep searches few, results_wanted modest, and run it a few times a day at most.
+#
+# Every scrape_jobs() option works here, in `defaults`, a single search, or
+# `site_options.<site>` (later wins, so a regional board keeps its own country/location).
+# Friendly names: sites, term, google_term, remote. Anything else is passed as is: job_type, distance, easy_apply, offset, hours_old, results_wanted,
+# country_indeed, linkedin_company_ids, linkedin_fetch_description / fetch_description,
+# enforce_annual_salary, description_format, user_agent, proxies, ca_cert.
+
+enabled: true
+
+# Python with python-jobspy installed. Default: .venv/bin/python, then python3.
+# python: .venv/bin/python
+
+delay_seconds: 8        # wait between searches (LinkedIn is the one that needs it)
+site_timeout: 150       # give up on a site that hasn't answered after this many seconds (Naukri 100 ~ 35s)
+
+# Measured from this machine on 2026-12-07 (one "AI Engineer, India, last 7 days" search):
+#   site       20 jobs   100 jobs   300 jobs   verdict
+#   indeed     1s        1s         4s         workable: fast, no limit seen
+#   glassdoor  1s        1s         9s         partly: fast when it answers, but 403s ~3 of 4 searches
+#                                              once warmed up (still 1 in 5 after a 7-min pause, 15s apart)
+#   naukri     5s        31s        85s        workable: ~3-4 jobs/s, no limit seen
+#   linkedin   10 (429)  18 (429)   0 (429)    NOT workable without proxies: one page (10 jobs) then 429,
+#                                              same after a 10-min pause; 2nd search right after gets 0
+#   google     0         0          0          broken ("no job data returned"), JobSpy-side
+# Indeed often gives only "MH, India" as the location; LinkedIn ignores remote and job_type.
+#   zip_recruiter  fails (307 redirect); US/Canada only.
+#   seek           works with country_indeed australia / new zealand (SEEK), singapore / malaysia /
+#                  indonesia / philippines / thailand (JobStreet), hong kong (Jobsdb); needs a location there.
+#   hellowork (France), bayt (Gulf; 403 on some runs), bdjobs (Bangladesh): work, regional.
+# The regional boards mostly list on-site roles in regions config/search.yml drops, so they are off.
+
+defaults:
+  sites: [indeed, naukri, linkedin]   # glassdoor 403s most searches, google is broken
+  results_wanted: 50          # per site, per search; site_options below override it
+  hours_old: 168              # only postings from the last 7 days
+  country_indeed: India       # Indeed / Glassdoor / SEEK country
+  linkedin_fetch_description: false   # true = one extra LinkedIn request per job; slower, more 429s
+  # job_type: fulltime        # fulltime, parttime, contract, internship, temporary
+
+# Options for one site only, used whenever that site runs (they override the search).
+site_options:
+  indeed: { results_wanted: 150 }
+  glassdoor: { results_wanted: 100 }
+  naukri: { results_wanted: 60 }
+  linkedin: { results_wanted: 10 }   # one page; the 2nd page request is what triggers the 429
+  seek: { country_indeed: singapore, location: Singapore }
+  hellowork: { location: Paris }
+  bayt: { location: Dubai }
+  bdjobs: { location: Dhaka }
+
+# One entry per query. `remote: true` asks the sites for remote roles.
+searches:
+  - { term: "AI Engineer", location: "India" }
+  - { term: "AI Engineer", location: "India", remote: true }
+  - { term: "Generative AI", location: "India" }
+  - { term: "Agentic AI", location: "India" }
+  - { term: "Machine Learning Engineer", location: "India" }
+  - { term: "Machine Learning Engineer", location: "India", remote: true }
+  - { term: "Data Scientist", location: "India" }
+  - { term: "Quant Analyst", location: "India" }
+  - { term: "Software Engineer AI", location: "India" }
+  # Examples:
+  # - { term: "LLM Engineer", location: "India", remote: true, sites: [linkedin, google] }
+  # - { term: "AI Engineer", location: "Pune, India", job_type: fulltime, distance: 25 }
+  # - { term: "AI Engineer", location: "Singapore", sites: [seek] }
+
+# Optional rotating proxies ("user:pass@host:port"). Leave empty normally.
+proxies: []

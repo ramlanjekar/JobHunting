@@ -6,42 +6,60 @@
 # so "Gen AI" matches "GenAI" too. Prefix with "word:" to force a whole-word match.
 title:
   positive:
-    - AI            # also covers "Gen AI", "AI/ML", "Applied AI", "AI-Native"
+    - AI            # also covers "Gen AI", "AI/ML", "Applied AI"
     - GenAI
     - Gen AI
     - Agentic
-  negative: []
-    # examples you might want later:
-    # - word:Intern
-    # - Director
-    # - Sales
+    - LLM
+    - Machine Learning
+    - ML
+    - Data Scientist
+    - Data Science
+    - Software Engineer
+    - Software Developer
+    - SDE
+    - Backend
+    - Research Engineer
+    - Research Scientist
+    - Quant Analyst
+    - Quantitative Analyst
+  negative:
+    - Senior
+    - word:Sr
+    - Lead
+    - Staff
+    - Principal
+    - Manager
+    - Director
+    - Head
+    - word:Intern
+    - Internship
+    - Sales
+    - Marketing
+    - Support
 
 # Where you can work.
 location:
+  # any: true keeps every job (any city or country; remote, hybrid or on-site). The rest below is
+  # then ignored. Jobs outside India are judged by the profile's soft filters at apply time.
+  any: true
   # On-site, hybrid or remote are all fine in these cities.
-  cities: [Pune]
+  cities: []
   remote:
     allow: true
     # A remote job that names any of these regions is kept...
-    allowed_regions:
-      [India, APAC, Asia, Global, Worldwide, Anywhere, United States, USA, US, North America, Americas]
+    allowed_regions: []
     # ...otherwise one that names any of these is dropped (you can't legally work there remotely).
-    blocked_regions:
-      [Europe, European Union, EU, EMEA, UK, United Kingdom, Ireland, Germany, France, Spain, Portugal,
-       Netherlands, Poland, Italy, Sweden, Denmark, Norway, Finland, Switzerland, Austria, Belgium,
-       Czech, Romania, Greece, Croatia, Serbia, Estonia, Bulgaria, Hungary, Canada, LATAM, Brazil, Mexico,
-       Argentina, Colombia, Australia, New Zealand, Japan, Singapore, Korea, Israel,
-       London, Berlin, Paris, Amsterdam, Dublin, Madrid, Barcelona, Lisbon, Warsaw, Munich, Stockholm,
-       Toronto, Vancouver, Montreal, Sydney, Melbourne, Tokyo, Tel Aviv]
+    blocked_regions: []
     # "Remote" with no region at all: keep (most are US-based or global).
     unspecified_region: keep
   # Jobs with no location at all.
-  keep_unknown_location: false
+  keep_unknown_location: true
 
 # Salary floor in lakhs per annum (INR). Uses the top of the posted range.
 # Jobs that don't publish a salary are KEPT.
 salary:
-  min_lpa: 18
+  min_lpa: 0
   keep_missing: true
   # Rough conversion rates to INR (update occasionally).
   fx_to_inr: { USD: 88, EUR: 100, GBP: 117, CAD: 63, AUD: 58, SGD: 68, CHF: 110, INR: 1 }

@@ -1,0 +1,33 @@
+# One folder per person: profiles/<name>/ (git-ignored, except this example).
+#   profile.yml   this file: details for forms and targeting
+#   cv.md         canonical CV, built by CV intake (modes/cv-intake.md)
+#   answers.yml   saved answers to form questions (Claude adds to it as you answer)
+#   resume.pdf    the file forms upload
+# Copy this folder to profiles/<your-name>/ and fill it in, or ask Claude to "run cv intake for <name>".
+candidate:
+  full_name: ""
+  first_name: ""
+  last_name: ""
+  email: ""
+  phone: ""              # e.g. +91 98xxxxxxxx
+  location: ""           # as forms should show it, e.g. "Pune, Maharashtra"
+  linkedin: ""           # https://www.linkedin.com/in/...
+  github: ""
+  portfolio: ""
+  current_company: ""
+  current_title: ""
+  years_experience: ""
+  notice_period: ""      # e.g. "30 days" or "Immediate"
+  current_ctc_lpa: ""
+  expected_ctc_lpa: ""
+  work_authorization: "" # e.g. "Indian citizen; authorized to work in India. Needs sponsorship for the US."
+  resume_path: resume.pdf   # relative to this folder
+
+# Targeting notes Claude uses when judging fit and drafting answers.
+target:
+  roles: []
+  work_mode: ""
+  min_salary_lpa: 0
+
+# Companies this person never applies to (substring match on company name).
+blocklist: []

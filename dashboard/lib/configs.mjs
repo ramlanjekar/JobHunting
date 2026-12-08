@@ -1,0 +1,154 @@
+// Read and change the YAML configs. Changes are patched into the file text in place, so every
+// line that did not change (comments, alignment, flow lists) stays exactly as it was.
+import fs from 'node:fs';
+import path from 'node:path';
+import YAML from 'yaml';
+import { ROOT } from '../../src/lib/store.mjs';
+import { detectProvider } from '../../src/providers/index.mjs';
+
+const file = (rel) => path.join(ROOT, rel);
+export const readDoc = (rel) => YAML.parseDocument(fs.existsSync(file(rel)) ? fs.readFileSync(file(rel), 'utf8') : '');
+export const writeDoc = (rel, doc) => fs.writeFileSync(file(rel), doc.toString({ lineWidth: 0, flowCollectionPadding: false }));
+export const readPlain = (rel) => readDoc(rel).toJS() || {};
+
+const scalar = (v) => (typeof v === 'string' ? YAML.stringify(v, { lineWidth: 0 }).trim() : String(v));
+const inline = (v) => (Array.isArray(v) ? `[${v.map(scalar).join(', ')}]` : scalar(v));
+
+/** Set values at key paths by replacing only their text. Paths whose key is missing are added with the Document API. */
+export function patchYaml(rel, edits) {
+  let text = fs.existsSync(file(rel)) ? fs.readFileSync(file(rel), 'utf8') : '';
+  const doc = YAML.parseDocument(text);
+  const spans = [];
+  const missing = [];
+  for (const { path: p, value } of edits) {
+    const node = doc.getIn(p, true);
+    if (node && node.range) spans.push({ start: node.range[0], end: node.range[1], text: inline(value) });
+    else missing.push({ p, value });
+  }
+  spans.sort((a, b) => b.start - a.start);
+  for (const sp of spans) text = text.slice(0, sp.start) + sp.text + text.slice(sp.end);
+  if (missing.length) {
+    const d2 = YAML.parseDocument(text);
+    for (const m of missing) d2.setIn(m.p, m.value);
+    text = d2.toString({ lineWidth: 0, flowCollectionPadding: false });
+  }
+  if (YAML.parseDocument(text).errors.length) throw new Error(`Edit would break ${rel}; nothing written`);
+  fs.writeFileSync(file(rel), text);
+}
+
+// ---------- search.yml (scan filters) ----------
+export function searchConfig() {
+  const s = readPlain('config/search.yml');
+  return {
+    titlePositive: s.title?.positive || [],
+    titleNegative: s.title?.negative || [],
+    cities: s.location?.cities || [],
+    remoteAllow: s.location?.remote?.allow !== false,
+    allowedRegions: s.location?.remote?.allowed_regions || [],
+    blockedRegions: s.location?.remote?.blocked_regions || [],
+    unspecifiedKeep: (s.location?.remote?.unspecified_region || 'keep') === 'keep',
+    keepUnknownLocation: !!s.location?.keep_unknown_location,
+    minLpa: s.salary?.min_lpa ?? 0,
+    keepMissingSalary: s.salary?.keep_missing !== false,
+    maxAgeDays: s.max_posting_age_days ?? null,
+    concurrency: s.concurrency ?? 6,
+  };
+}
+
+export function saveSearchConfig(c) {
+  const cur = searchConfig();
+  const list = (v) => (Array.isArray(v) ? v.map(String).map((x) => x.trim()).filter(Boolean) : []);
+  const num = (v, d) => (v === '' || v == null || isNaN(Number(v)) ? d : Number(v));
+  const want = {
+    titlePositive: [['title', 'positive'], list(c.titlePositive)],
+    titleNegative: [['title', 'negative'], list(c.titleNegative)],
+    cities: [['location', 'cities'], list(c.cities)],
+    remoteAllow: [['location', 'remote', 'allow'], !!c.remoteAllow],
+    allowedRegions: [['location', 'remote', 'allowed_regions'], list(c.allowedRegions)],
+    blockedRegions: [['location', 'remote', 'blocked_regions'], list(c.blockedRegions)],
+    unspecifiedKeep: [['location', 'remote', 'unspecified_region'], !!c.unspecifiedKeep, c.unspecifiedKeep ? 'keep' : 'drop'],
+    keepUnknownLocation: [['location', 'keep_unknown_location'], !!c.keepUnknownLocation],
+    minLpa: [['salary', 'min_lpa'], num(c.minLpa, 0)],
+    keepMissingSalary: [['salary', 'keep_missing'], !!c.keepMissingSalary],
+    maxAgeDays: [['max_posting_age_days'], num(c.maxAgeDays, 180)],
+    concurrency: [['concurrency'], num(c.concurrency, 6)],
+  };
+  // Only what changed is written.
+  const edits = Object.entries(want)
+    .filter(([k, [, v]]) => JSON.stringify(cur[k]) !== JSON.stringify(v))
+    .map(([, [p, v, raw]]) => ({ path: p, value: raw ?? v }));
+  if (edits.length) patchYaml('config/search.yml', edits);
+  return searchConfig();
+}
+
+// ---------- sources ----------
+const BOARD_INFO = {
+  internshala: { label: 'Internshala', kind: 'Job board · India' },
+  hackernews: { label: 'Hacker News', kind: 'Job board' },
+  wellfound: { label: 'Wellfound', kind: 'Job board' },
+};
+
+export function sources(lastScan) {
+  const { companies = [] } = readPlain('config/companies.yml');
+  const boards = readPlain('config/boards.yml');
+  const jobspy = readPlain('config/jobspy.yml');
+  const found = lastScan?.bySource || {};
+  const matched = lastScan?.matchedBy || {};
+  const sum = (pred, m) => Object.entries(m).filter(([k]) => pred(k)).reduce((a, [, v]) => a + v, 0);
+  const ats = {};
+  for (const c of companies) {
+    const p = detectProvider(c) || 'unknown';
+    ats[p] ||= { total: 0, on: 0 };
+    ats[p].total++;
+    if (c.enabled !== false) ats[p].on++;
+  }
+  const rows = Object.entries(ats).sort((a, b) => b[1].total - a[1].total).map(([p, n]) => ({
+    id: `ats:${p}`, name: p[0].toUpperCase() + p.slice(1), kind: 'Company ATS', covers: `companies.yml · ${n.on}/${n.total} on`,
+    found: found[p] ?? null, matched: matched[p] ?? null, toggle: null,
+  }));
+  for (const [b, info] of Object.entries(BOARD_INFO)) {
+    if (!(b in boards)) continue;
+    rows.push({ id: `board:${b}`, name: info.label, kind: info.kind, covers: describeBoard(b, boards[b]), found: found[b] ?? null, matched: matched[b] ?? null, toggle: boards[b]?.enabled !== false });
+  }
+  const sites = jobspy.defaults?.sites || [];
+  rows.push({
+    id: 'jobspy', name: 'JobSpy', kind: 'Aggregator (Python)', covers: `${sites.join(' · ')} · ${(jobspy.searches || []).length} searches`,
+    found: sum((k) => k.startsWith('jobspy:'), found) || null, matched: sum((k) => k.startsWith('jobspy:'), matched) || null, toggle: jobspy.enabled === true,
+  });
+  return { rows, companies: companies.length, companiesOn: companies.filter((c) => c.enabled !== false).length, boardsOn: Object.keys(BOARD_INFO).filter((b) => boards[b] && boards[b].enabled !== false).length, jobspyOn: jobspy.enabled === true, jobspySites: sites.length };
+}
+
+function describeBoard(b, cfg = {}) {
+  if (b === 'internshala') return `${(cfg.searches || []).length} searches · ≤${cfg.max_pages || '?'} pages`;
+  if (b === 'hackernews') return 'latest “Who is hiring?”';
+  if (b === 'wellfound') return `${(cfg.searches || []).length || 'role + location'} searches`;
+  return '';
+}
+
+export function toggleSource(id, on) {
+  if (id === 'jobspy') {
+    patchYaml('config/jobspy.yml', [{ path: ['enabled'], value: !!on }]);
+  } else if (id.startsWith('board:')) {
+    const b = id.slice(6);
+    patchYaml('config/boards.yml', [{ path: [b, 'enabled'], value: !!on }]);
+  } else throw new Error('Company ATS sources are turned on and off per company in config/companies.yml');
+}
+
+export function addCompany({ name, careers_url, notes }) {
+  if (!name || !/^https:\/\//.test(careers_url || '')) throw new Error('Give a company name and its https careers URL');
+  if (!detectProvider({ careers_url })) throw new Error('That URL is not a Greenhouse, Lever, Ashby, Workable or Workday board');
+  const rel = 'config/companies.yml';
+  const { companies = [] } = readPlain(rel);
+  if (companies.some((c) => c.careers_url === careers_url)) throw new Error(`${careers_url} is already in companies.yml`);
+  // Append an entry at the end of the list, in the file's own style.
+  let text = fs.readFileSync(file(rel), 'utf8').replace(/\s*$/, '\n');
+  text += `\n  - name: ${scalar(name)}\n    careers_url: ${careers_url}\n${notes ? `    notes: ${scalar(notes)}\n` : ''}`;
+  const after = YAML.parse(text)?.companies || [];
+  if (after.length !== companies.length + 1 || after.at(-1).careers_url !== careers_url) throw new Error('Could not add it safely; add it to config/companies.yml by hand');
+  fs.writeFileSync(file(rel), text);
+}
+
+// ---------- profile.yml ----------
+export function setCandidate(profileDir, key, value) {
+  patchYaml(path.relative(ROOT, path.join(profileDir, 'profile.yml')), [{ path: ['candidate', key], value }]);
+}

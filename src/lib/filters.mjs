@@ -38,6 +38,8 @@ function tokenRegex(t) {
 const REMOTE_RE = /\b(remote|anywhere|worldwide|work from home|wfh|distributed)\b/i;
 
 export function buildLocationFilter(cfg = {}) {
+  // location.any: true keeps every job whatever its location or workplace (no location filtering).
+  if (cfg.any === true) return () => ({ ok: true, match: 'any' });
   const cities = (cfg.cities || []).map(tokenRegex);
   const r = cfg.remote || {};
   const allowRemote = r.allow !== false;
@@ -93,4 +95,26 @@ export function buildAgeFilter(maxDays) {
     if (Number.isNaN(t)) return { ok: true };
     return t >= cutoff ? { ok: true } : { ok: false, reason: 'too_old' };
   };
+}
+
+// ---------- region (which pipeline file a job goes to) ----------
+
+const INDIA_RE =
+  /\b(india|pune|bengaluru|bangalore|mumbai|navi mumbai|thane|delhi|new delhi|ncr|hyderabad|chennai|gurgaon|gurugram|noida|kolkata|ahmedabad|kochi|cochin|jaipur|indore|chandigarh|mohali|coimbatore|thiruvananthapuram|trivandrum|nagpur|bhubaneswar|vadodara|surat|lucknow|mysore|mysuru|visakhapatnam|maharashtra|karnataka|telangana|tamil nadu|haryana|kerala|gujarat)\b/i;
+// Remote roles open to these can be done from India.
+const FROM_INDIA_RE = /\b(apac|asia|asia[\s-]pacific|global|globally|worldwide|anywhere)\b/i;
+// Sites that only list Indian jobs.
+const INDIA_SOURCES = new Set(['internshala', 'jobspy:naukri']);
+
+/**
+ * 'india' if the job is in India or is remote and open to India/APAC/Asia/global;
+ * otherwise 'us' (US / North America roles, and remote roles that name no region, which
+ * are mostly US-based). A job listing Pune and New York counts as India.
+ */
+export function regionOf(job) {
+  const loc = job.location || '';
+  if (INDIA_SOURCES.has(job.source) || INDIA_RE.test(loc)) return 'india';
+  const remote = job.workplace === 'remote' || REMOTE_RE.test(loc);
+  if (remote && FROM_INDIA_RE.test(loc)) return 'india';
+  return 'us';
 }

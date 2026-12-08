@@ -1,0 +1,10 @@
+# Region lists shown in the dashboard. Edited from the dashboard's Filters page.
+# india = data/pipeline-india.tsv, world = data/pipeline-us.tsv (everything not India).
+# Onboarding 2026-12-07: no location rules; every scanned job lands in its region's Basic list.
+# advanced applies on top of basic; with no rules the Advanced list is empty ("not defined yet").
+india:
+  basic: { join: all, rules: [] }
+  advanced: { join: all, rules: [] }
+world:
+  basic: { join: all, rules: [] }
+  advanced: { join: all, rules: [] }

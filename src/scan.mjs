@@ -1,16 +1,22 @@
 #!/usr/bin/env node
-// Job discovery: pull every tracked company's public ATS board, keep the jobs that
-// pass your title / location / salary / age filters, and add new ones to data/pipeline.tsv.
+// Job discovery: pull every tracked company's public ATS board, plus keyword searches on
+// job sites through JobSpy (config/jobspy.yml), keep the jobs that pass your title /
+// location / salary / age filters, and add new ones to data/pipeline.tsv.
 // Zero LLM tokens, zero logins.
 //
-//   npm run scan                      # scan all enabled companies
+//   npm run scan                      # ATS boards + JobSpy searches (if enabled)
+//   npm run scan -- --source ats      # only company boards (also: jobspy, boards, all)
+//   npm run scan -- --source boards --boards wellfound           # Internshala / HN / Wellfound
+//   npm run scan -- --source jobspy --sites linkedin,glassdoor   # override JobSpy sites
 //   npm run scan -- --dry-run         # show matches, write nothing
 //   npm run scan -- --company sarvam  # only companies whose name contains "sarvam"
 //   npm run scan -- --why             # also list a sample of dropped jobs with the reason
 
 import { PROVIDERS, detectProvider } from './providers/index.mjs';
+import * as jobspy from './providers/jobspy.mjs';
+import * as boards from './boards/index.mjs';
 import { mapLimit } from './lib/http.mjs';
-import { buildTitleFilter, buildLocationFilter, buildSalaryFilter, buildAgeFilter } from './lib/filters.mjs';
+import { buildTitleFilter, buildLocationFilter, buildSalaryFilter, buildAgeFilter, regionOf } from './lib/filters.mjs';
 import { readTsv, appendTsv, loadYaml, nextId, today, fmtSalary } from './lib/store.mjs';
 
 const args = process.argv.slice(2);
@@ -18,11 +24,27 @@ const flag = (f) => args.includes(f);
 const opt = (f) => (args.includes(f) ? args[args.indexOf(f) + 1] : null);
 
 const search = loadYaml('config/search.yml');
-const { companies = [] } = loadYaml('config/companies.yml');
+const companies = loadYaml('config/companies.yml', { optional: true })?.companies || [];
 
+const jobspyCfg = loadYaml('config/jobspy.yml', { optional: true }) || {};
+const boardsCfg = loadYaml('config/boards.yml', { optional: true }) || {};
 const only = opt('--company')?.toLowerCase();
-const targets = companies.filter((c) => c.enabled !== false && (!only || c.name.toLowerCase().includes(only)));
-if (!targets.length) {
+// --company means "check this board", so it implies ATS only.
+const source = opt('--source') || (only ? 'ats' : 'all');
+if (!['ats', 'jobspy', 'boards', 'all'].includes(source)) {
+  console.error(`--source must be ats, jobspy, boards or all (got ${source}).`);
+  process.exit(1);
+}
+const runAts = source === 'ats' || source === 'all';
+const runJobspy = source === 'jobspy' || (source === 'all' && jobspyCfg.enabled === true);
+const runBoards = source === 'boards' || source === 'all';
+
+const targets = runAts
+  ? companies.filter((c) => c.enabled !== false && (!only || c.name.toLowerCase().includes(only)))
+  : [];
+// An empty company list is fine for a full scan (job boards only); it is an error only when
+// company pages were asked for explicitly (--source ats or --company).
+if (source === 'ats' && !targets.length) {
   console.error('No enabled companies match. Check config/companies.yml.');
   process.exit(1);
 }
@@ -33,21 +55,62 @@ const salaryOk = buildSalaryFilter(search.salary);
 const ageOk = buildAgeFilter(search.max_posting_age_days);
 
 const errors = [];
-const results = await mapLimit(targets, search.concurrency || 6, async (entry) => {
-  const p = detectProvider(entry);
-  if (!p) {
-    errors.push(`${entry.name}: no provider for ${entry.careers_url}`);
-    return [];
-  }
-  try {
-    return await PROVIDERS[p].fetchJobs(entry);
-  } catch (e) {
-    errors.push(`${entry.name}: ${e.message}`);
-    return [];
-  }
-});
+const timings = {};
+// The three source groups hit different hosts, so they run side by side; each keeps its own
+// per-host pacing and limits (config/companies.yml + search.yml, jobspy.yml, boards.yml).
+const timed = (name, fn) => {
+  const t0 = Date.now();
+  return fn().finally(() => (timings[name] = `${Math.round((Date.now() - t0) / 1000)}s`));
+};
 
-const all = results.flat().filter((j) => j.title && j.url);
+const atsRun = !runAts
+  ? Promise.resolve([])
+  : timed('ats', () =>
+      mapLimit(targets, search.concurrency || 6, async (entry) => {
+        const p = detectProvider(entry);
+        if (!p) {
+          errors.push(`${entry.name}: no provider for ${entry.careers_url}`);
+          return [];
+        }
+        try {
+          return await PROVIDERS[p].fetchJobs(entry);
+        } catch (e) {
+          errors.push(`${entry.name}: ${e.message}`);
+          return [];
+        }
+      }),
+    );
+
+let jobspySites = {};
+const jobspyRun = !runJobspy
+  ? Promise.resolve([])
+  : timed('jobspy', async () => {
+      // --sites linkedin,seek overrides the configured sites for this run.
+      if (opt('--sites')) jobspyCfg.defaults = { ...jobspyCfg.defaults, sites: opt('--sites').split(',') };
+      try {
+        const res = await jobspy.fetchAll(jobspyCfg);
+        jobspySites = res.sites || {};
+        errors.push(...res.errors);
+        return res.jobs;
+      } catch (e) {
+        errors.push(`jobspy: ${e.message}`);
+        return [];
+      }
+    });
+
+let boardCounts = {};
+const boardsRun = !runBoards
+  ? Promise.resolve([])
+  : timed('boards', async () => {
+      const res = await boards.fetchAll(boardsCfg, opt('--boards')?.split(','));
+      boardCounts = res.counts;
+      errors.push(...res.errors);
+      return res.jobs;
+    });
+
+const [results, boardJobs, otherJobs] = await Promise.all([atsRun, jobspyRun, boardsRun]);
+
+const all = [...results.flat(), ...boardJobs, ...otherJobs].filter((j) => j.title && j.url);
 const dropped = {};
 const droppedSamples = [];
 const matched = [];
@@ -66,14 +129,31 @@ for (const job of all) {
 
 // Dedup against what is already in the pipeline or the application tracker.
 const pipeline = readTsv('pipeline');
-const known = new Set([...pipeline.map((r) => r.url), ...readTsv('applications').map((r) => r.url)]);
+const apps = readTsv('applications');
+const known = new Set([...pipeline.map((r) => r.url), ...apps.map((r) => r.url)]);
+// Job sites repost the same role (LinkedIn + Naukri + Indeed, or an ATS job we already have),
+// so JobSpy results are also deduped on company + title + location.
+const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const keyOf = (j) => `${norm(j.company)}|${norm(j.title)}|${norm(j.location).split(' ')[0]}`;
+const knownKeys = new Set(pipeline.map(keyOf));
 const seenNow = new Set();
-const fresh = matched.filter((j) => !known.has(j.url) && !seenNow.has(j.url) && seenNow.add(j.url));
+const fresh = matched.filter((j) => {
+  const urls = [j.url, j.altUrl].filter(Boolean);
+  if (urls.some((u) => known.has(u) || seenNow.has(u))) return false;
+  if (j.source.startsWith('jobspy:') || j.source in boards.BOARDS) {
+    const k = keyOf(j);
+    if (knownKeys.has(k) || seenNow.has(k)) return false;
+    seenNow.add(k);
+  } else knownKeys.add(keyOf(j));
+  urls.forEach((u) => seenNow.add(u));
+  return true;
+});
 
 let id = nextId(pipeline);
 const rows = fresh.map((j) => ({
   id: id++,
   found: today(),
+  region: regionOf(j),
   company: j.company,
   title: j.title,
   location: j.location,
@@ -91,7 +171,7 @@ if (!flag('--dry-run')) {
   appendTsv('runs', [
     {
       time: new Date().toISOString(),
-      companies: targets.length,
+      companies: targets.length + (runJobspy ? (jobspyCfg.searches || []).length : 0),
       errors: errors.length,
       found: all.length,
       matched: matched.length,
@@ -102,14 +182,25 @@ if (!flag('--dry-run')) {
 }
 
 // ---------- report ----------
-console.log(`\nScanned ${targets.length} companies, ${all.length} jobs.`);
+const bySource = all.reduce((m, j) => ((m[j.source] = (m[j.source] || 0) + 1), m), {});
+console.log(`\nScanned ${targets.length} companies${runJobspy ? ` + ${(jobspyCfg.searches || []).length} JobSpy searches` : ''}${runBoards ? ` + ${Object.keys(boardCounts).length} boards` : ''}, ${all.length} jobs.`);
+if (runBoards) console.log(`Boards: ${Object.entries(boardCounts).map(([k, v]) => `${k} ${v}`).join(', ') || 'none enabled'}`);
+if (runJobspy) console.log(`JobSpy sites: ${Object.entries(jobspySites).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
+console.log(`Time: ${Object.entries(timings).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+console.log(`By source: ${Object.entries(bySource).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
+const byRegion = (list) => list.reduce((m, j) => ((m[regionOf(j)] = (m[regionOf(j)] || 0) + 1), m), { india: 0, us: 0 });
+const mR = byRegion(matched);
+const nR = byRegion(fresh);
+console.log(`Region: India ${mR.india} matched / ${nR.india} new (data/pipeline-india.tsv), US & other ${mR.us} matched / ${nR.us} new (data/pipeline-us.tsv)`);
+const matchedBy = matched.reduce((m, j) => ((m[j.source] = (m[j.source] || 0) + 1), m), {});
+console.log(`Matched by source: ${Object.entries(matchedBy).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
 console.log(`Matched ${matched.length}, new ${rows.length}${flag('--dry-run') ? ' (dry run, nothing written)' : ''}.`);
 console.log(`Dropped: ${Object.entries(dropped).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
 if (errors.length) {
-  console.log(`\n${errors.length} board(s) failed:`);
+  console.log(`\n${errors.length} source(s) failed:`);
   for (const e of errors) console.log(`  - ${e}`);
 }
-const show = flag('--dry-run') ? matched.map((j) => ({ ...j, salary: fmtSalary(j.salary) })) : rows;
+const show = flag('--dry-run') ? fresh.map((j) => ({ ...j, salary: fmtSalary(j.salary) })) : rows;
 if (show.length) {
   console.log('\nNew matches:');
   for (const r of show) {

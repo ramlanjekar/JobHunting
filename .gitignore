@@ -1,9 +1,13 @@
 node_modules/
+.venv/
+__pycache__/
 .DS_Store
 
 # Personal data: never commit
 config/profile.yml
 cv.md
+profiles/*
+!profiles/example/
 documents/*
 !documents/README.md
 data/*

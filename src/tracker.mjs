@@ -7,11 +7,17 @@
 //   npm run tracker -- track <pipeline-id> [State]  # move a found job into the tracker (default Evaluated)
 //   npm run tracker -- add --company X --role Y --url U [--status Applied] [--location L] [--note N]
 //   npm run tracker -- status <app-id> <State> [--note "text"]
+//   npm run tracker -- softcheck <pipeline-id> pass|fail|unclear --reason "visa: ...; join_date: ..." [--profile p]
+//                                 (--app: the id is an application id) records Claude's soft-filter verdict
+//   --profile <name> on list / track / add: whose application it is (see profiles/)
 //   npm run tracker -- stats
 
-import { readTsv, writeTsv, nextId, today } from './lib/store.mjs';
+import { readTsv, writeTsv, nextId, today, logActivity } from './lib/store.mjs';
+import { listProfiles, resolveProfileName, SOFT_VERDICTS } from './lib/profile.mjs';
 
-export const STATES = ['Evaluated', 'Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded', 'SKIP'];
+export const STATES = ['Evaluated', 'Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded', 'SoftFailed', 'SKIP'];
+// States before anything was sent: a soft-check verdict may move a job between these.
+const PRE_APPLY = ['Evaluated', 'SoftFailed'];
 
 export function normalizeState(s) {
   const hit = STATES.find((x) => x.toLowerCase() === String(s || '').toLowerCase());
@@ -20,12 +26,12 @@ export function normalizeState(s) {
 }
 
 /** Move a pipeline job into applications.tsv (or update its status if already tracked). */
-export function trackFromPipeline(pipelineId, state = 'Evaluated', note = '') {
+export function trackFromPipeline(pipelineId, state = 'Evaluated', note = '', profile = '') {
   const pipeline = readTsv('pipeline');
   const job = pipeline.find((r) => r.id === String(pipelineId));
   if (!job) throw new Error(`No pipeline job #${pipelineId}`);
   const apps = readTsv('applications');
-  let app = apps.find((a) => a.url === job.url);
+  let app = apps.find((a) => a.url === job.url && (a.profile || '') === profile);
   if (app) {
     app.status = state;
     app.updated = today();
@@ -42,6 +48,7 @@ export function trackFromPipeline(pipelineId, state = 'Evaluated', note = '') {
       url: job.url,
       notes: note,
       updated: today(),
+      profile,
     };
     apps.push(app);
   }
@@ -49,6 +56,39 @@ export function trackFromPipeline(pipelineId, state = 'Evaluated', note = '') {
   writeTsv('applications', apps);
   writeTsv('pipeline', pipeline);
   return app;
+}
+
+/**
+ * Record Claude's soft-filter verdict for a job.
+ * ref: a pipeline id (tracked first if needed, like `track`), or an application id with { app: true }.
+ * fail -> SoftFailed (plus a note); pass / unclear -> Evaluated. A job already past Evaluated (Applied,
+ * Interview...) keeps its status; only the verdict is stored. Returns { app, kept }.
+ */
+export function recordSoftCheck(ref, verdict, reason = '', { profile = '', app: byApp = false, who = 'claude' } = {}) {
+  const v = String(verdict || '').toLowerCase();
+  if (!SOFT_VERDICTS.includes(v)) throw new Error(`Verdict must be pass, fail or unclear (got "${verdict}")`);
+  reason = String(reason || '').replace(/\s+/g, ' ').trim();
+  if (v !== 'pass' && !reason) throw new Error(`A ${v} verdict needs --reason "<rule id>: <why>"`);
+  let id;
+  if (byApp) id = String(ref);
+  else {
+    const job = readTsv('pipeline').find((r) => r.id === String(ref));
+    if (!job) throw new Error(`No pipeline job #${ref} (use --app for an application id)`);
+    const have = readTsv('applications').find((a) => a.url === job.url && (a.profile || '') === profile);
+    id = String(have ? have.id : trackFromPipeline(job.id, 'Evaluated', '', profile).id);
+  }
+  const apps = readTsv('applications');
+  const app = apps.find((a) => a.id === id);
+  if (!app) throw new Error(`No application #${id}`);
+  const kept = !PRE_APPLY.includes(app.status);
+  if (!kept) app.status = v === 'fail' ? 'SoftFailed' : 'Evaluated';
+  app.soft_check = v;
+  app.soft_reason = reason;
+  if (v === 'fail') app.notes = [app.notes, `Soft filter failed: ${reason}`].filter(Boolean).join(' | ');
+  app.updated = today();
+  writeTsv('applications', apps);
+  logActivity(who, `Soft check ${v}: ${app.company} · ${app.role}${reason ? ` (${reason})` : ''}${kept ? ` · status stays ${app.status}` : ''}`);
+  return { app, kept };
 }
 
 function table(rows, cols) {
@@ -87,7 +127,8 @@ function main() {
     case 'list': {
       let apps = readTsv('applications');
       if (o.status) apps = apps.filter((a) => a.status.toLowerCase() === String(o.status).toLowerCase());
-      table(apps, ['id', 'date', 'company', 'role', 'status', 'location', 'updated']);
+      if (o.profile) apps = apps.filter((a) => a.profile === o.profile);
+      table(apps, ['id', 'date', 'profile', 'company', 'role', 'status', 'soft_check', 'location', 'updated']);
       console.log();
       stats();
       break;
@@ -109,14 +150,14 @@ function main() {
       break;
     }
     case 'track': {
-      const app = trackFromPipeline(o._[0], normalizeState(o._[1] || 'Evaluated'), o.note || '');
+      const app = trackFromPipeline(o._[0], normalizeState(o._[1] || 'Evaluated'), o.note || '', o.profile || '');
       console.log(`Tracked #${app.id}: ${app.company} | ${app.role} -> ${app.status}`);
       break;
     }
     case 'add': {
       if (!o.company || !o.role) throw new Error('add needs --company and --role');
       const apps = readTsv('applications');
-      if (o.url && apps.some((a) => a.url === o.url)) throw new Error('That URL is already tracked. Use `status` instead.');
+      if (o.url && apps.some((a) => a.url === o.url && (a.profile || '') === (o.profile || ''))) throw new Error('That URL is already tracked. Use `status` instead.');
       const app = {
         id: nextId(apps),
         date: today(),
@@ -128,6 +169,7 @@ function main() {
         url: o.url || '',
         notes: o.note || '',
         updated: today(),
+        profile: o.profile || '',
       };
       apps.push(app);
       writeTsv('applications', apps);
@@ -146,11 +188,19 @@ function main() {
       console.log(`#${id} ${app.company} -> ${app.status}`);
       break;
     }
+    case 'softcheck': {
+      const [ref, verdict] = o._;
+      if (!ref || !verdict) throw new Error('softcheck needs <pipeline-id|app-id> pass|fail|unclear --reason ".."');
+      const profile = o.profile ? resolveProfileName(o.profile) : listProfiles().length ? resolveProfileName() : '';
+      const { app, kept } = recordSoftCheck(ref, verdict, o.reason === true ? '' : o.reason, { profile, app: !!o.app });
+      console.log(`#${app.id} ${app.company} | ${app.role}: soft check ${app.soft_check}${app.soft_reason ? ` (${app.soft_reason})` : ''} -> ${app.status}${kept ? ' (already past Evaluated: status kept)' : ''}`);
+      break;
+    }
     case 'stats':
       stats();
       break;
     default:
-      console.log('Commands: list [--status S] | pipeline [--all] | skip <ids> | track <id> [State] | add ... | status <id> <State> [--note] | stats');
+      console.log('Commands: list [--status S] | pipeline [--all] | skip <ids> | track <id> [State] | add ... | status <id> <State> [--note] | softcheck <id> pass|fail|unclear --reason ".." | stats');
   }
 }
 

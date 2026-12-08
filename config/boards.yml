@@ -1,0 +1,36 @@
+# Job boards searched by keyword or role (not one company's ATS). Results go through the
+# same filters as everything else (config/search.yml) and land in data/pipeline.tsv.
+#
+#   npm run scan -- --source boards                          # only these boards
+#   npm run scan -- --source boards --boards wellfound       # just one
+#
+# Ported from career-ops. Public pages only, no logins. Set enabled: true to pause one.
+# Workday is a company ATS, so Workday employers go in config/companies.yml instead.
+
+# Internshala jobs board (India). ~40 jobs per page, 1 request/s (robots.txt Crawl-delay).
+# keyword and location become the site's own search URL: /jobs/<keyword>-jobs-in-<location>/
+# Use Internshala's category names: "artificial intelligence ai" is its AI category (~130 jobs
+# across India on 2026-12-07); plain "ai" is a narrow text match (~40). The location filter in
+# search.yml keeps Pune + remote, so searching all of India loses nothing.
+# The walk stops at the first page with no jobs (Internshala pads it with internships).
+internshala:
+  enabled: true
+  max_pages: 10         # safety cap per search; the searches below need 1-4 pages each
+  searches:
+    - { keyword: artificial intelligence ai }
+    - { keyword: machine learning }
+    - { keyword: data science }
+    - { keyword: generative ai }
+
+# Latest "Ask HN: Who is hiring?" thread (one per month, ~400 posts). One request + one big read.
+hackernews:
+  enabled: true
+
+# Wellfound (AngelList Talent) search pages. Slugs are what the address bar shows on
+# wellfound.com/role/<role> and wellfound.com/location/<location>.
+wellfound:
+  enabled: true
+  roles: [ai-engineer, machine-learning-engineer, data-scientist, backend-engineer, software-engineer]
+  locations: [india]
+  remote: true          # also /role/r/<role> (remote jobs)
+  max_pages: 12         # ~20 companies per page; these searches had 4-11 pages on 2026-12-07

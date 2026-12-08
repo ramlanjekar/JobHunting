@@ -13,7 +13,17 @@ async function pace(url, gapMs) {
   if (wait > 0) await sleep(wait);
 }
 
-export async function fetchJson(url, { timeoutMs = 20000, retries = 2, gapMs = 250, headers = {} } = {}) {
+/** Like fetchJson but returns the body as text (HTML pages). */
+export const fetchText = (url, opts = {}) => fetchJson(url, { ...opts, as: 'text' });
+
+/** Browser-like User-Agent for sites that refuse the default (Wellfound, Workday). */
+export const BROWSER_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+export async function fetchJson(
+  url,
+  { timeoutMs = 20000, retries = 2, gapMs = 250, headers = {}, method = 'GET', body, as = 'json' } = {},
+) {
   let lastErr;
   for (let attempt = 0; attempt <= retries; attempt++) {
     await pace(url, gapMs);
@@ -22,7 +32,9 @@ export async function fetchJson(url, { timeoutMs = 20000, retries = 2, gapMs = 2
     try {
       const res = await fetch(url, {
         signal: ctrl.signal,
-        headers: { 'user-agent': UA, accept: 'application/json', ...headers },
+        method,
+        body,
+        headers: { 'user-agent': UA, accept: as === 'json' ? 'application/json' : 'text/html,*/*', ...headers },
       });
       if (res.status === 404) {
         const e = new Error(`404 Not Found: ${url}`);
@@ -40,7 +52,7 @@ export async function fetchJson(url, { timeoutMs = 20000, retries = 2, gapMs = 2
         e.status = res.status;
         throw e;
       }
-      return await res.json();
+      return as === 'text' ? await res.text() : await res.json();
     } catch (err) {
       if (err.status && err.status < 500 && err.status !== 429) throw err;
       lastErr = err.name === 'AbortError' ? new Error(`timeout: ${url}`) : err;

@@ -1,0 +1,10 @@
+# Saved answers to application questions, reused on every form for this person.
+# q: phrases; a question whose label contains any of them (case and punctuation ignored) gets `a`.
+# For dropdowns, radios and checkboxes, `a` is matched against the option text.
+# Claude adds entries here (`node src/apply.mjs remember ...`) when you answer a new question.
+- q: [notice period]
+  a: "Immediate"
+- q: [expected ctc, expected salary, expected compensation]
+  a: "20 LPA"
+- q: [require sponsorship, need sponsorship, visa sponsorship]
+  a: "No"

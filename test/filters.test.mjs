@@ -32,6 +32,13 @@ test('location: Pune any mode, remote by region', () => {
   assert.equal(loc({ location: '' }).ok, false);
 });
 
+test('location: any: true keeps every location and workplace', () => {
+  const any = buildLocationFilter({ any: true, cities: [] });
+  for (const job of [{ location: 'New York, NY' }, { location: 'Bengaluru, India', workplace: 'onsite' }, { location: 'Remote - Europe' }, { location: '' }])
+    assert.equal(any(job).ok, true);
+  assert.equal(buildLocationFilter({ cities: [] })({ location: 'New York, NY' }).ok, false);
+});
+
 test('salary floor in LPA, missing kept', () => {
   const s = buildSalaryFilter({ min_lpa: 18, fx_to_inr: { USD: 88 } });
   assert.ok(s({ salary: null }).ok);
@@ -44,4 +51,17 @@ test('salary floor in LPA, missing kept', () => {
 test('annualize monthly / hourly', () => {
   assert.deepEqual(annualize(100000, 150000, 'inr', 'per month'), { min: 1200000, max: 1800000, currency: 'INR', period: 'year' });
   assert.equal(annualize(50, null, 'USD', '1 HOUR').max, 104000);
+});
+
+test('regionOf: India locations, India-open remote, everything else US', async () => {
+  const { regionOf } = await import('../src/lib/filters.mjs');
+  assert.equal(regionOf({ location: 'Pune, Maharashtra', source: 'lever' }), 'india');
+  assert.equal(regionOf({ location: 'MH, India (near Pune)', source: 'jobspy:indeed' }), 'india');
+  assert.equal(regionOf({ location: 'Bengaluru · Remote', source: 'wellfound' }), 'india');
+  assert.equal(regionOf({ location: 'Remote, Global', workplace: 'remote', source: 'ashby' }), 'india');
+  assert.equal(regionOf({ location: 'Remote - APAC', source: 'greenhouse' }), 'india');
+  assert.equal(regionOf({ location: 'Work from home', source: 'internshala' }), 'india');
+  assert.equal(regionOf({ location: 'Indianapolis, Indiana', source: 'greenhouse' }), 'us');
+  assert.equal(regionOf({ location: 'Remote · United States', workplace: 'remote', source: 'wellfound' }), 'us');
+  assert.equal(regionOf({ location: 'Remote', workplace: 'remote', source: 'hackernews' }), 'us');
 });
