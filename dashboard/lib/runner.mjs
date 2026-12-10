@@ -2,27 +2,26 @@
 // The user's click on "Fill & submit" in the dashboard is the yes for exactly those jobs.
 // When something is not covered (a question with no saved answer, a captcha, a sign-in, an unclear
 // result) the job is parked under "Needs you" and the runner moves on to the next one.
-// Soft filters: before filling a job with no recorded verdict, the runner soft-checks it itself
-// (softcheck.mjs: the posting text + soft-filters.yml + cv.md, judged by the Claude CLI with no tools),
-// one job at a time, and records the verdict like `npm run tracker -- softcheck`. pass -> fill and submit;
-// fail -> never runs; unclear, or the check could not run -> "Needs you" with Apply anyway / Re-check / Skip.
+// No per-job soft check: which jobs to apply to is the user's pick, helped by the fit scores
+// (src/lib/fit.mjs, the dashboard's "Apply soft filtering").
 import path from 'node:path';
 import { readTsv, today } from '../../src/lib/store.mjs';
 import { loadProfile, saveAnswer } from '../../src/lib/profile.mjs';
-import { openJob, autoFill } from '../../src/apply/flow.mjs';
+import { openJob, autoFill, reachForm } from '../../src/apply/flow.mjs';
+import { assertQuota, recordSent } from '../../src/apply/limits.mjs';
+import { recordRun } from '../../src/apply/platforms/index.mjs';
+import { runApplier, agentConfig } from './agent.mjs';
 import { connect, pageFor, setJob, readState, writeState } from '../../src/apply/session.mjs';
 import { runPlan, submit } from '../../src/apply/actions.mjs';
 import { pickOption } from '../../src/apply/autoplan.mjs';
-import { trackFromPipeline, recordSoftCheck } from '../../src/tracker.mjs';
+import { trackFromPipeline } from '../../src/tracker.mjs';
 import { F, readJson, writeJson, emit, log } from './state.mjs';
-import { appFor, softDecision } from './soft.mjs';
-import { softCheckJob } from './softcheck.mjs';
 
-const ACTIVE = ['queued', 'softchecking', 'filling', 'needs'];
+const ACTIVE = ['queued', 'filling', 'needs'];
 let Q = readJson(F.queue, { paused: false, items: [] });
 // A restart while a form was being filled leaves it half done: hand it to the user.
-// A soft check cut short, or an item parked by the old "Needs soft check" lane: check it (again).
-for (const i of Q.items) if (i.state === 'softchecking' || i.state === 'softcheck') Object.assign(i, { state: 'queued', step: '', needs: null });
+// Items from the old per-job soft check (removed 2026-12-08): back to the queue unconfirmed: the user confirms again.
+for (const i of Q.items) if (['softchecking', 'softcheck'].includes(i.state) || (i.state === 'needs' && i.needs?.kind === 'soft')) Object.assign(i, { state: 'queued', confirmed: false, step: '', needs: null });
 for (const i of Q.items) if (i.state === 'filling') Object.assign(i, { state: 'needs', step: '', needs: { kind: 'check', message: 'The dashboard restarted while this form was being filled. Look at the window, then press Continue.' } });
 
 const save = () => { writeJson(F.queue, Q); emit('queue', {}); };
@@ -37,10 +36,7 @@ const serial = (fn) => { const p = chain.then(fn, fn); chain = p.catch(() => {})
 
 let working = false;
 function kick() {
-  // Apply recorded soft verdicts now (even when paused), so failed / unclear ones show at once.
-  // Jobs with no verdict stay ready: processItem checks them first, one at a time.
-  const apps = readTsv('applications');
-  const ready = Q.items.filter((i) => i.state === 'queued' && i.confirmed).filter((i) => i.forceCheck || softGate(i, apps) !== 'stop');
+  const ready = Q.items.filter((i) => i.state === 'queued' && i.confirmed);
   if (Q.paused || working || !ready.length) return;
   const next = ready[0];
   working = true;
@@ -82,91 +78,19 @@ export function pause(paused) { Q.paused = !!paused; save(); log('you', paused ?
 
 export function remove(qid) { Q.items = Q.items.filter((i) => i.qid !== qid); save(); }
 export function clearFinished() { Q.items = Q.items.filter((i) => ACTIVE.includes(i.state)); save(); }
-// ---------- soft filters ----------
-const defaultChecker = (job, profileName) => softCheckJob(job, loadProfile(profileName));
-let softChecker = defaultChecker;
-/** Tests: replace the automatic check (job, profileName) -> { overall, rules, reason }. */
-export function setSoftChecker(fn) { softChecker = fn || defaultChecker; }
-
-/** Park a job under "Needs you" for its soft check (unclear verdict, or the check could not run). */
-function softNeeds(item, kind, message) {
-  if (!(item.state === 'needs' && item.needs?.kind === 'soft' && item.needs.message === message)) log('runner', `Stopped on ${label(item)}: ${message}`);
-  set(item, { state: 'needs', step: '', needs: { kind: 'soft', soft: kind, message }, error: null });
-}
-function softFailed(item, message) {
-  if (item.state !== 'softfailed') log('runner', `Not applying to ${label(item)}: ${message}`);
-  set(item, { state: 'softfailed', step: '', needs: null, error: message });
-}
-
-/**
- * The recorded verdict, applied: 'go' (may run), 'stop' (now SoftFailed or under Needs you),
- * 'missing' (no verdict yet: run the automatic check).
- */
-function softGate(item, apps = readTsv('applications')) {
-  const d = softDecision(appFor(apps, item.url, item.profile), item.softOk);
-  if (d.go) return 'go';
-  if (d.state === 'softfailed') { softFailed(item, d.message); return 'stop'; }
-  if (d.kind === 'unclear') { softNeeds(item, 'unclear', d.message); return 'stop'; }
-  return 'missing';
-}
-
-/**
- * Before filling: make sure the job passed its soft check, running the automatic check when there is no
- * verdict (or when `force`, for Re-check). Returns true when filling may go ahead.
- */
-export async function softStep(item, { force = false } = {}) {
-  if (!force) {
-    const g = softGate(item);
-    if (g !== 'missing') return g === 'go';
-  }
-  set(item, { state: 'softchecking', step: 'Soft checking…', needs: null, error: null, softOk: false });
-  log('runner', `Soft checking ${label(item)}`);
-  let v;
-  try {
-    const job = readTsv('pipeline').find((r) => r.id === item.jobId) || { company: item.company, title: item.title, url: item.url };
-    v = await softChecker(job, item.profile);
-  } catch (e) {
-    if (!Q.items.includes(item)) return false;
-    softNeeds(item, 'error', `The automatic soft check could not run: ${String(e.message).split('\n')[0].replace(/\.+$/, '')}. Apply anyway, Re-check or Skip.`);
-    return false;
-  }
-  if (!Q.items.includes(item)) return false; // skipped while checking
-  try {
-    recordSoftCheck(item.jobId, v.overall, v.reason, { profile: item.profile, who: 'runner' });
-  } catch (e) { log('runner', `Could not record the soft check for ${label(item)}: ${e.message}`); }
-  if (v.overall === 'pass') { log('runner', `Soft check pass: ${label(item)}`); return true; }
-  if (v.overall === 'fail') { softFailed(item, `Soft filter failed: ${v.reason}`); return false; }
-  softNeeds(item, 'unclear', `Soft check unclear: ${v.reason}. Apply anyway?`);
-  return false;
-}
-
-/** applications.tsv changed (a verdict recorded outside the runner): look at the jobs waiting on one. */
-export function softChanged() {
-  const apps = readTsv('applications');
-  for (const i of Q.items) {
-    if (i.state !== 'needs' || i.needs?.kind !== 'soft') continue;
-    const d = softDecision(appFor(apps, i.url, i.profile), i.softOk);
-    if (d.go) set(i, { state: 'queued', needs: null });
-    else if (d.state === 'softfailed') softFailed(i, d.message);
-  }
-  kick();
-}
-/** The user's "Apply anyway": an unclear verdict, or a check that could not run, counts as pass. */
-export function softAccept(qid) {
-  const i = byId(qid);
-  if (i.state !== 'needs' || i.needs?.kind !== 'soft') throw new Error('Only a job waiting on its soft check can be applied anyway');
-  set(i, { softOk: true, state: 'queued', confirmed: true, needs: null });
-  log('you', `Apply anyway (soft check ${i.needs?.soft === 'error' ? 'did not run' : 'unclear'}): ${label(i)}`);
-  kick();
-}
-/** Re-check: run the automatic soft check again, even if a verdict is recorded. */
-export function softRecheck(qid) {
-  const i = byId(qid);
-  if (!['needs', 'softfailed', 'queued'].includes(i.state)) throw new Error('This job is busy');
-  set(i, { state: 'queued', confirmed: true, needs: null, error: null, softOk: false, forceCheck: true });
-  log('you', `Re-check soft filters: ${label(i)}`);
-  kick();
-}
+/** The user looked at a draft platform's filled form in the window and says: send it. */
+export const reviewOk = (qid) => serial(async () => {
+  const item = byId(qid);
+  if (item.state !== 'needs' || item.needs?.kind !== 'review') throw new Error('Only a job waiting for review can be submitted from here');
+  log('you', `Reviewed and approved sending ${label(item)}`);
+  const sendLabel = item.needs?.label || undefined;
+  set(item, { reviewOk: true, state: 'filling', needs: null });
+  await withPage(item, async (page) => {
+    const { detectPage, adapterFor, trust } = await import('../../src/apply/platforms/index.mjs');
+    const plat = await detectPage(page);
+    await sendOrReview(item, page, { label: sendLabel, platform: plat.id, trust: trust(await adapterFor(plat.id)) });
+  });
+});
 
 export function retry(qid) { const i = byId(qid); set(i, { state: 'queued', confirmed: true, needs: null, error: null, step: '' }); kick(); }
 export function skip(qid) { const i = byId(qid); log('you', `Skipped ${label(i)} in the queue`); remove(qid); }
@@ -174,6 +98,7 @@ export function skip(qid) { const i = byId(qid); log('you', `Skipped ${label(i)}
 export function wentThrough(qid) {
   const i = byId(qid);
   record(i, 'Applied', 'applied via dashboard (confirmed by you)');
+  recordSent({ profile: i.profile, platform: i.platform || '', company: i.company, role: i.title, url: i.url, via: 'dashboard: it went through' });
   if (i.key) setJob(i.key, { status: 'applied' });
   set(i, { state: 'submitted', needs: null, step: '', submittedAt: new Date().toISOString() });
   log('you', `Marked ${label(i)} as submitted`);
@@ -181,7 +106,6 @@ export function wentThrough(qid) {
 
 export const answer = (qid, answers) => serial(async () => {
   const item = byId(qid);
-  if (!softReady(item)) return;
   const qs = item.needs?.questions || [];
   let profile = loadProfile(item.profile);
   for (const a of answers) {
@@ -202,7 +126,6 @@ export const answer = (qid, answers) => serial(async () => {
 
 export const resume = (qid) => serial(async () => {
   const item = byId(qid);
-  if (!softReady(item)) return;
   const profile = loadProfile(item.profile);
   await withPage(item, async (page) => {
     set(item, { state: 'filling', needs: null, step: 'Continuing' });
@@ -228,33 +151,103 @@ export const closeWindow = () => serial(async () => {
 export const windowInfo = () => { const s = readState(); return { profile: s.profile, tabs: Object.keys(s.jobs || {}).length }; };
 
 // ---------- the work ----------
-/** For Answer / Continue on a job already past its check: still allowed by the recorded verdict? */
-function softReady(item) {
-  const g = softGate(item);
-  if (g === 'missing') softNeeds(item, 'error', 'No soft check is recorded for this job. Re-check, Apply anyway or Skip.');
-  return g === 'go';
-}
-
 async function processItem(item) {
-  const force = !!item.forceCheck;
-  if (force) set(item, { forceCheck: false });
-  if (!(await softStep(item, { force }))) return;
   set(item, { state: 'filling', step: 'Opening the form', error: null, needs: null });
   const profile = loadProfile(item.profile);
   let ctx;
   try {
     ctx = await openJob(item.jobId, profile);
   } catch (e) {
+    if (e.code === 'LIMIT') return limitReached(item, e.message);
+    if (e.code === 'CLOSED') { record(item, 'Discarded', 'posting closed (liveness check)'); return fail(item, `${e.message} Tracked as Discarded.`); }
     return fail(item, e.message);
   }
   try {
-    set(item, { key: ctx.key, step: 'Filling from your profile and saved answers' });
-    await decide(item, ctx.page, profile, await autoFill(ctx.page, profile));
+    set(item, { key: ctx.key, step: 'Getting to the form' });
+    const r = await reachForm(ctx.page);
+    set(item, { platform: r.platform, trust: r.trust, steps: r.steps });
+    if (await reached(item, ctx.page, profile, r)) return;
+    set(item, { step: 'Filling from your profile and saved answers' });
+    let filled = await autoFill(ctx.page, profile);
+    if (agentConfig().mode === 'always') filled = await withAgent(item, ctx.page, profile, filled);
+    await decide(item, ctx.page, profile, filled);
   } catch (e) {
     fail(item, e.message.split('\n')[0]);
   } finally {
     await ctx.browser.close().catch(() => {});
   }
+}
+
+/** The daily limit is reached: pause the queue; this job waits for tomorrow. */
+function limitReached(item, message) {
+  Q.paused = true;
+  set(item, { state: 'queued', step: '', needs: null, error: null });
+  log('runner', `${message} The queue is paused.`);
+}
+
+/**
+ * Where reachForm stopped. Returns true when the job is handled (parked, failed or sent), false when the
+ * form is showing and filling can go on. Stops the code cannot get past go to the agent when it is on.
+ */
+async function reached(item, page, profile, r) {
+  if (r.state === 'form') return false;
+  if (r.state === 'closed') { record(item, 'Discarded', 'posting closed'); fail(item, 'The posting looks closed (tracked as Discarded).'); return true; }
+  if (r.state === 'applied') { record(item, 'Applied', 'already applied on the site'); set(item, { state: 'submitted', step: '', needs: null }); log('runner', `${label(item)} was already applied to on ${r.platform}`); return true; }
+  if (r.state === 'login') { needs(item, { kind: 'login', message: `${r.platform} asks you to sign in or create an account. Do it yourself in the browser window, then press Continue.` }); return true; }
+  if (r.state === 'captcha') { needs(item, { kind: 'captcha', message: 'A captcha is showing. Solve it in the browser window, then press Continue.' }); return true; }
+  if (r.state === 'blocked') { fail(item, `${r.platform} is never automated. Apply there yourself.`); return true; }
+  if (r.state === 'contact') { needs(item, { kind: 'check', message: `No form: ${r.note || ''} ${r.emails?.length ? `Email: ${r.emails.join(', ')}.` : ''} ${r.links?.length ? `Links: ${r.links.slice(0, 3).join(' ')}` : ''} Ask Claude in chat to draft the email; mark it sent with “It went through”.` }); return true; }
+  if (r.state === 'quick-apply') { await sendOrReview(item, page, { label: r.send[0], platform: r.platform, trust: r.trust, quick: true }); return true; }
+  // choose | no-form | stuck | error: the code is out of moves.
+  if (agentConfig().mode !== 'off') {
+    const after = await withAgent(item, page, profile, null);
+    if (after) { await decide(item, page, profile, after); return true; }
+    return true;
+  }
+  needs(item, { kind: 'check', message: `Could not reach the form on ${r.platform} (${r.state}${r.note ? `: ${r.note}` : ''}). Open it in the window, then press Continue.` });
+  return true;
+}
+
+/**
+ * Hand the job to the applier agent, then read the page again. Returns the fresh autoFill result, or null when
+ * the agent stopped the job (parked or failed here).
+ */
+async function withAgent(item, page, profile, filled) {
+  set(item, { step: 'The applier agent is checking the form' });
+  log('runner', `Applier agent started on ${label(item)}`);
+  let res;
+  try {
+    res = await runApplier({ profile: item.profile, jobId: item.key, company: item.company, title: item.title, source: String(item.source || '').replace(/^jobspy:/, '') });
+  } catch (e) {
+    log('runner', `Applier agent could not run on ${label(item)}: ${e.message}`);
+    return filled; // the code's own result still stands
+  }
+  const rep = res.report || {};
+  set(item, { agent: { status: rep.status || 'no report', stopped: rep.stopped_because || '', changed: rep.script_changed || '', cost: res.cost, steps: rep.steps } });
+  log('runner', `Applier agent on ${label(item)}: ${rep.status || 'no report'}${rep.stopped_because ? ` (${rep.stopped_because})` : ''}${rep.script_changed ? `; changed ${rep.script_changed}` : ''}${res.cost != null ? ` · $${res.cost.toFixed(3)}` : ''}`);
+  if (rep.status === 'closed') { record(item, 'Discarded', 'posting closed (agent)'); fail(item, 'The posting is closed (tracked as Discarded).'); return null; }
+  if (rep.status === 'applied') { record(item, 'Applied', 'already applied (agent)'); set(item, { state: 'submitted', step: '', needs: null }); return null; }
+  if (rep.status === 'blocked' || rep.status === 'contact') {
+    needs(item, { kind: 'check', message: `The applier agent stopped: ${rep.stopped_because || rep.status}. Finish in the window and click “It went through”, or press Continue.` });
+    return null;
+  }
+  return autoFill(page, profile); // ready or needs-user: the page decides, not the report
+}
+
+/** Press the send control, unless the platform's script is still a draft: then the user reviews first. */
+async function sendOrReview(item, page, { label: sendLabel, platform, trust, quick = false }) {
+  if (trust !== 'verified' && !item.reviewOk) {
+    return needs(item, { kind: 'review', message: `${platform}'s script is still a draft${quick ? ' and this is a one-click apply (the click sends)' : ''}. Look at the window: if it is right, press “Submit now”; or press the site's button yourself and click “It went through”.`, label: sendLabel || '' });
+  }
+  try { assertQuota(item.profile, platform); } catch (e) { if (e.code === 'LIMIT') return limitReached(item, e.message); throw e; }
+  set(item, { step: 'Submitting', reviewOk: false });
+  const shot = path.join(F.shots, `${item.profile}-${item.key}-sent-${today()}-${Date.now()}.png`);
+  const res = await submit(page, { shot, label: sendLabel || undefined });
+  if (res.status !== 'not-sent') {
+    recordSent({ profile: item.profile, platform: res.platform, company: item.company, role: item.title, url: item.url, via: 'dashboard', status: res.status });
+    recordRun(res.platform, res.status === 'confirmed', `dashboard ${res.status}`);
+  }
+  return afterSubmit(item, res);
 }
 
 async function withPage(item, fn) {
@@ -306,15 +299,17 @@ async function decide(item, page, profile, r, depth = 0) {
     return needs(item, { kind: 'check', message: 'No submit button is visible. Finish the remaining page(s) in the window, then press Continue.' });
   }
 
-  set(item, { step: 'Submitting', sent: summarize(r.fields), leftEmpty: r.open.map((f) => f.label).filter(Boolean) });
-  const shot = path.join(F.shots, `${item.profile}-${item.key}-sent-${today()}-${Date.now()}.png`);
-  const res = await submit(page, { shot });
+  set(item, { sent: summarize(r.fields), leftEmpty: r.open.map((f) => f.label).filter(Boolean) });
+  return sendOrReview(item, page, { platform: r.site, trust: r.trust });
+}
+
+function afterSubmit(item, res) {
   setJob(item.key, { status: res.status === 'confirmed' ? 'sent' : `submit:${res.status}` });
   if (res.status === 'confirmed') {
     record(item, 'Applied', 'applied via dashboard');
     setJob(item.key, { status: 'applied' });
     set(item, { state: 'submitted', shot: res.shot, submittedAt: new Date().toISOString(), step: '', needs: null });
-    return log('runner', `Submitted ${label(item)} (${item.sent.length} fields)`);
+    return log('runner', `Submitted ${label(item)}${item.sent ? ` (${item.sent.length} fields)` : ''}`);
   }
   if (res.status === 'captcha') return needs(item, { kind: 'unconfirmed', shot: res.shot, message: 'A captcha appeared on Submit. Solve it in the window and press the site’s submit button yourself, then click “It went through”.' });
   if (res.status === 'errors') return needs(item, { kind: 'errors', shot: res.shot, errors: res.errors, message: `The site showed errors after Submit: ${res.errors.join(' · ')}. Fix them in the window, then press Continue.` });
@@ -366,4 +361,4 @@ function summarize(fields) {
   })).filter((x) => x.value).slice(0, 80);
 }
 
-export function start() { softChanged(); }
+export function start() { kick(); }

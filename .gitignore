@@ -1,7 +1,23 @@
+# Dependencies and local environments
 node_modules/
 .venv/
 __pycache__/
+*.pyc
+
+# OS / editor
 .DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Secrets and local settings
+.env
+.env.*
+.claude/settings.local.json
+
+# Logs and temp files
+*.log
+*.tmp
 
 # Personal data: never commit
 config/profile.yml
@@ -13,3 +29,6 @@ documents/*
 data/*
 !data/.gitkeep
 output/
+
+# Skill test runs (hold personal answers)
+.claude/skills/job-apply-workspace/

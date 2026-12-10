@@ -29,5 +29,27 @@ target:
   work_mode: ""
   min_salary_lpa: 0
 
+# What the fit scorer compares each job with (onboarding Step 4b). The CV is the evidence; this is the summary.
+# A blank field is a check the scorer skips: fill in what you know, leave out what you don't.
+fit:
+  # What they're good at (technical and experience dimensions)
+  core_skills: []        # what an employer would hire them for, e.g. [Python, PyTorch, LLM fine-tuning, RAG]
+  secondary_skills: []   # used, but not their strength
+  missing_skills: []     # often asked for in target jobs, but they lack it
+  domains: []            # role types / domains with direct experience, e.g. ["GenAI engineering", "ML research"]
+  adjacent_domains: []   # could argue for, e.g. ["data engineering"]
+  similar_work: []       # CV items to point to, e.g. ["Wells Fargo internship: multi-agent document validation"]
+  # What can rule them out (discrepancy dimension); full-time years are candidate.years_experience
+  seniority: ""          # fresher | junior | mid: the level they target
+  can_join_immediately: ""   # yes | no
+  available_from: ""     # YYYY-MM, the earliest start date when not immediate
+  degree: ""             # e.g. "M.Tech AI/ML, IIT Kharagpur, completes 2027-06"
+  onsite_cities: []      # cities they will work in on-site or hybrid; ["any"] for anywhere in their country
+  remote_ok: ""          # yes | no
+  relocate: ""           # e.g. "yes, within India" or "no"
+  countries: []          # countries they can work in without sponsorship, e.g. [India]
+  languages: []          # languages they can work in, e.g. [English, Hindi]
+  certifications: []
+
 # Companies this person never applies to (substring match on company name).
 blocklist: []

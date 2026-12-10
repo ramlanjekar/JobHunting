@@ -1,0 +1,8 @@
+# Job Sites (Indeed, Naukri, LinkedIn; powered by JobSpy): what this person searches for.
+# Technical settings (results per site, timeouts) are shared: config/job-sites.yml.
+enabled: true
+sites: [indeed, naukri, linkedin]
+
+# One entry per search. `remote: true` asks the sites for remote roles. Keep it under ~12.
+searches:
+  - { term: "AI Engineer", location: "India" }

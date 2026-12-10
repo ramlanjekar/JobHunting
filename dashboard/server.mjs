@@ -7,12 +7,17 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
-import { readTsv, writeTsv, nextId, today, ROOT, DATA } from '../src/lib/store.mjs';
+import { readTsv, writeTsv, nextId, today, ROOT, DATA, useProfile } from '../src/lib/store.mjs';
 import { listProfiles, loadProfile, saveAnswer, removeAnswer, loadSoftFilters, PROFILES } from '../src/lib/profile.mjs';
 import { trackFromPipeline, normalizeState, STATES } from '../src/tracker.mjs';
 import { regionOf } from '../src/lib/filters.mjs';
 import { findAnswer } from '../src/apply/autoplan.mjs';
-import { F, settings, saveSettings, subscribe, emit, log, activity, notes, setNote, fitScores } from './lib/state.mjs';
+import { F, settings, saveSettings, subscribe, emit, log, activity, notes, setNote } from './lib/state.mjs';
+import { fitScores as storedFits, needsScore } from '../src/lib/fit.mjs';
+// A score from an older prompt, or a title-only one whose description a scan has since saved, is marked stale:
+// it still shows, and the button scores it again.
+const fitScores = (profile) => new Proxy(storedFits(profile), { get: (o, url) => (o[url] && needsScore(o[url], url) ? { ...o[url], stale: true } : o[url]) });
+import * as scorer from './lib/score.mjs';
 import { loadLists, saveLists, enrich, classify, FIELDS, OPS } from './lib/lists.mjs';
 import { searchConfig, saveSearchConfig, sources, toggleSource, addCompany, setCandidate } from './lib/configs.mjs';
 import { runScan, stopScan, scanState, startAutoScan } from './lib/scan.mjs';
@@ -21,7 +26,7 @@ import * as runner from './lib/runner.mjs';
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const PORT = Number(process.env.PORT || 4310);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png' };
-const ACTIVE = ['queued', 'softchecking', 'filling', 'needs'];
+const ACTIVE = ['queued', 'filling', 'needs'];
 const changed = (what) => emit('changed', { what });
 
 // ---------- the page's data ----------
@@ -63,18 +68,18 @@ function bootstrap() {
     .filter((a) => !profile || !a.profile || a.profile === profile)
     .map((a) => ({ ...a, region: regionByUrl[a.url] || (regionOf({ location: a.location, source: '' }) === 'india' ? 'india' : 'world'), pipelineId: pipeline.find((r) => r.url === a.url)?.id || null }));
   const appByUrl = Object.fromEntries(apps.map((a) => [a.url, a]));
-  const jobs = classify(pipeline.map((r) => enrich(r, fits[r.id])), lists).map((j) => {
+  const jobs = classify(pipeline.map((r) => enrich(r, fits[r.url])), lists).map((j) => {
     const app = appByUrl[j.url];
     const qi = activeByJob[j.id];
-    const view = j.status === 'skipped' ? 'skipped' : qi ? 'queued' : app?.status === 'SoftFailed' ? 'softfailed' : app && app.status !== 'Evaluated' ? 'applied' : app ? 'evaluated' : 'new';
-    return { ...j, note: nts[j.id] || '', view, queueState: qi?.state || null, app: app ? { id: app.id, status: app.status, soft_check: app.soft_check || '', soft_reason: app.soft_reason || '' } : null };
+    const view = j.status === 'skipped' ? 'skipped' : qi ? 'queued' : app && !['Evaluated', 'SoftFailed'].includes(app.status) ? 'applied' : app ? 'evaluated' : 'new';
+    return { ...j, note: nts[j.id] || '', view, queueState: qi?.state || null, app: app ? { id: app.id, status: app.status } : null };
   });
   const scan = scanState();
   return {
     today: today(), settings: st, profile, profiles: listProfiles(), states: STATES,
     jobs, apps, runs: readTsv('runs').reverse(), scan: { running: scan.running, lines: scan.lines.slice(-200), last: scan.last },
     lists, fields: FIELDS, ops: OPS, search: searchConfig(), sources: sources(scan.last),
-    queue: q, window: runner.windowInfo(), activity: activity(300), profileInfo: profileInfo(profile),
+    queue: q, window: runner.windowInfo(), activity: activity(300), profileInfo: profileInfo(profile), scoring: scorer.state(),
   };
 }
 
@@ -92,14 +97,16 @@ const prof = () => { const p = settings().profile; need(p, 'No profile yet: crea
 const ROUTES = {
   'GET /api/bootstrap': () => bootstrap(),
 
-  'POST /api/profile/select': ({ name }) => { need(listProfiles().includes(name), `No profile ${name}`); saveSettings({ profile: name }); log('you', `Switched to profile ${name}`); changed('profile'); },
+  'POST /api/profile/select': ({ name }) => { need(listProfiles().includes(name), `No profile ${name}`); saveSettings({ profile: name }); useProfile(name); log('you', `Switched to profile ${name}`); changed('profile'); },
   'POST /api/profile/new': ({ name }) => {
     need(/^[a-z][a-z0-9_-]{1,30}$/.test(name || ''), 'Profile name: lower-case letters, digits, - or _');
     const dir = path.join(PROFILES, name);
     need(!fs.existsSync(dir), `profiles/${name} already exists`);
     fs.mkdirSync(dir, { recursive: true });
     for (const f of ['profile.yml', 'answers.yml', 'soft-filters.yml']) fs.copyFileSync(path.join(PROFILES, 'example', f), path.join(dir, f));
+    fs.cpSync(path.join(PROFILES, 'example', 'search'), path.join(dir, 'search'), { recursive: true }); // their own search settings
     saveSettings({ profile: name });
+    useProfile(name);
     log('you', `Created profile ${name}`);
     changed('profile');
   },
@@ -141,12 +148,11 @@ const ROUTES = {
       case 'answer': await runner.answer(qid, answers || []); break;
       case 'continue': await runner.resume(qid); break;
       case 'went-through': runner.wentThrough(qid); break;
+      case 'review-ok': await runner.reviewOk(qid); break;
       case 'skip': runner.skip(qid); break;
       case 'retry': runner.retry(qid); break;
       case 'remove': runner.remove(qid); break;
       case 'show': await runner.showWindow(qid); break;
-      case 'soft-ok': runner.softAccept(qid); break;
-      case 'soft-recheck': runner.softRecheck(qid); break;
       default: throw new Error(`Unknown action ${action}`);
     }
     changed('queue');
@@ -189,14 +195,18 @@ const ROUTES = {
     changed('apps');
   },
 
-  'POST /api/lists': (lists) => { const out = saveLists(lists); log('you', 'Saved region list rules (config/lists.yml)'); changed('lists'); return out; },
+  'POST /api/lists': (lists) => { const out = saveLists(lists); log('you', 'Saved region list rules (lists.yml)'); changed('lists'); return out; },
   'POST /api/lists/preview': (lists) => {
     const fits = fitScores(settings().profile);
-    const jobs = classify(readTsv('pipeline').filter((r) => r.status !== 'skipped').map((r) => enrich(r, fits[r.id])), { india: lists.india, world: lists.world });
+    const jobs = classify(readTsv('pipeline').filter((r) => r.status !== 'skipped').map((r) => enrich(r, fits[r.url])), { india: lists.india, world: lists.world });
     const c = (r) => ({ basic: jobs.filter((j) => j.region === r && j.inBasic).length, advanced: jobs.filter((j) => j.region === r && j.inAdvanced).length, total: jobs.filter((j) => j.region === r).length });
     return { india: c('india'), world: c('world') };
   },
-  'POST /api/search': (cfg) => { const out = saveSearchConfig(cfg); log('you', 'Saved scan filters (config/search.yml)'); changed('search'); return out; },
+  'POST /api/search': (cfg) => { const out = saveSearchConfig(cfg); log('you', 'Saved scan filters (search.yml)'); changed('search'); return out; },
+
+  // "Apply soft filtering": fit-score the jobs the panel shows (ids from the page) that have no score yet.
+  'POST /api/score/run': ({ region, ids }) => scorer.start({ profile: prof(), region: region === 'world' ? 'world' : 'india', ids: [].concat(ids || []).map(String) }),
+  'POST /api/score/stop': () => { scorer.stop(); },
 
   'POST /api/scan/run': (o) => { runScan(o, () => {}); },
   'POST /api/scan/stop': () => { stopScan(); },
@@ -239,6 +249,7 @@ const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'appli
 
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
+  useProfile(settings().profile); // every request works on the selected person's settings and data
   // Only this page may call the API: refuse cross-site requests (another site in your browser).
   const origin = req.headers.origin;
   if (req.method !== 'GET' && origin && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) return json(res, 403, { error: 'cross-origin request refused' });
@@ -284,17 +295,17 @@ async function handle(req, res) {
 
 http.createServer((req, res) => handle(req, res).catch((e) => json(res, 500, { error: e.message })))
   .listen(PORT, '127.0.0.1', () => console.log(`Dashboard on http://localhost:${PORT}`));
+useProfile(settings().profile);
 startAutoScan(settings);
 runner.start();
 
-// applications.tsv also changes outside the dashboard (`npm run tracker -- softcheck`, or the runner's own check):
-// release jobs waiting on their soft check whose verdict changed, and refresh the page.
+// applications.tsv also changes outside the dashboard (`npm run tracker`, the apply skill): refresh the page.
 let watchT = null;
 try {
   fs.mkdirSync(DATA, { recursive: true });
-  fs.watch(DATA, (ev, name) => {
-    if (name !== 'applications.tsv') return;
+  fs.watch(DATA, { recursive: true }, (ev, name) => {
+    if (!String(name || '').endsWith('applications.tsv')) return;
     clearTimeout(watchT);
-    watchT = setTimeout(() => { runner.softChanged(); changed('apps'); }, 300);
+    watchT = setTimeout(() => changed('apps'), 300);
   });
 } catch (e) { console.error(`Not watching data/ for changes: ${e.message}`); }

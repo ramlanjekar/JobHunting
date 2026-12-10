@@ -42,3 +42,36 @@ test('an empty advanced rule leaves the Advanced list empty; an empty basic keep
   assert.equal(j.inBasic, true);
   assert.equal(j.inAdvanced, false);
 });
+
+test('config rules: salary floor 18 LPA (missing kept), and no "java"/"women" as a whole word in the title', async () => {
+  const { loadLists } = await import('../dashboard/lib/lists.mjs');
+  const L = loadLists();
+  for (const r of ['india', 'world']) {
+    assert.equal(matches(row({ lpa: '18' }), L[r].basic), true);
+    assert.equal(matches(row({ lpa: '17.9' }), L[r].basic), false);
+    assert.equal(matches(row({ lpa: '' }), L[r].basic), true, 'no salary listed: kept');
+    assert.equal(matches(row({ lpa: '2', source: 'jobspy:naukri' }), L[r].basic), true, '2 "LPA" from a board scrape is 24 a year');
+    assert.equal(matches(row({ title: 'Java Developer' }), L[r].advanced), false);
+    assert.equal(matches(row({ title: 'Backend Engineer (Java/Spring)' }), L[r].advanced), false);
+    assert.equal(matches(row({ title: 'AI Engineer - Women in Tech' }), L[r].advanced), false);
+    assert.equal(matches(row({ title: "Women's Hiring Drive: ML Engineer" }), L[r].advanced), false);
+    assert.equal(matches(row({ title: 'JavaScript / TypeScript Engineer' }), L[r].advanced), true, 'JavaScript is kept');
+    assert.equal(matches(row({ title: 'AI Engineer' }), L[r].advanced), true);
+  }
+});
+
+test('whole-word ops', () => {
+  const g = (op, value) => ({ join: 'all', rules: [{ field: 'title', op, value }] });
+  assert.equal(matches(row({ title: 'Senior Java Engineer' }), g('has_word', 'java')), true);
+  assert.equal(matches(row({ title: 'Javascript Engineer' }), g('has_word', 'java')), false);
+  assert.equal(matches(row({ title: 'Javascript Engineer' }), g('lacks_word', 'java|c++')), true);
+  assert.equal(matches(row({ title: 'C++ Engineer' }), g('has_word', 'java|c++')), true);
+});
+
+test('a fit score (0-100, with its dimensions) feeds the fit field and its details; an old 1-10 one does not', () => {
+  const j = enrich({ id: '1', region: 'india', title: 'AI Engineer', url: 'u' }, { score: 72, band: 'Good', dims: { technical: 80, experience: 70, discrepancy: 70 }, reason: 'good' });
+  assert.equal(j.fit, 72);
+  assert.equal(j.fitInfo.reason, 'good');
+  assert.equal(enrich({ id: '2', region: 'india', title: 'x' }).fit, null);
+  assert.equal(enrich({ id: '3', region: 'india', title: 'x', url: 'v' }, { score: 7, reason: 'old scale' }).fit, null);
+});

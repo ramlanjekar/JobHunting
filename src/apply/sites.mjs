@@ -1,28 +1,23 @@
-// Per-ATS facts the code needs. Prose notes for Claude live in .claude/skills/apply/sites/*.md.
+// URL helpers over the platform table (src/apply/platforms/). Prose notes for Claude live in
+// .claude/skills/job-apply/platforms/*.md.
+import { detect, adapterFor } from './platforms/index.mjs';
 
-export const SITES = [
-  { name: 'lever', hosts: ['jobs.lever.co', 'jobs.eu.lever.co'], applyPath: '/apply', combos: ['#location-input'] },
-  { name: 'ashby', hosts: ['jobs.ashbyhq.com'], applyPath: '/application' },
-  { name: 'greenhouse', hosts: ['boards.greenhouse.io', 'job-boards.greenhouse.io', 'job-boards.eu.greenhouse.io', 'boards.eu.greenhouse.io'] },
-  { name: 'workable', hosts: ['apply.workable.com'], applyPath: '/apply' },
-  { name: 'workday', hosts: ['myworkdayjobs.com', 'myworkdaysite.com'], account: true },
-  { name: 'smartrecruiters', hosts: ['jobs.smartrecruiters.com'] },
-];
-
-// Job-site listings need the user's own login to apply; we never automate those.
-const JOB_SITES = /(^|\.)(linkedin\.com|naukri\.com|indeed\.com|glassdoor\.[a-z.]+|ziprecruiter\.com|internshala\.com|wellfound\.com|instahyre\.com)$/i;
-
-export const isJobSite = (url) => JOB_SITES.test(new URL(url).hostname);
-
+/** { name, kind } of the platform a URL belongs to. */
 export function siteFor(url) {
-  const host = new URL(url).hostname;
-  return SITES.find((s) => s.hosts.some((h) => host === h || host.endsWith(`.${h}`))) || { name: 'generic', hosts: [] };
+  const d = detect(url);
+  return { name: d.id, kind: d.kind };
 }
 
-/** The form's own URL, where the ATS has a predictable one. */
-export function formUrl(url) {
+/** Never automated (LinkedIn and similar). */
+export const isBlocked = (url) => detect(url).kind === 'blocked';
+
+/** A job board (signed in) or a blocked site: not an employer's own form. */
+export const isJobSite = (url) => ['board', 'blocked'].includes(detect(url).kind);
+
+/** The form's own URL, where the platform has a predictable one (Lever: /apply). */
+export async function formUrl(url) {
   const u = new URL(url);
-  const { applyPath } = siteFor(url);
+  const { applyPath } = await adapterFor(detect(url).id);
   if (applyPath && !u.pathname.replace(/\/$/, '').endsWith(applyPath)) u.pathname = u.pathname.replace(/\/$/, '') + applyPath;
   return u.href;
 }

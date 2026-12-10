@@ -1,26 +1,41 @@
 // Plain TSV storage under data/ (git-ignored). Readable in any spreadsheet app.
+//
+// Each person has their own data folder: data/profiles/<name>/ (found jobs, applications, scan runs).
+// Scripts call useProfile(name) once at the start; until then (tests) files sit in DATA itself.
+// Also per person: the activity log and the dashboard's notes and last scan.
+// Shared across people: data/jd-cache/ (job texts), data/fit-scores.json (keyed by profile).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import yaml from 'js-yaml';
+import YAML from 'yaml';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 // JH_DATA points the data folder elsewhere (tests use a temp folder).
 export const DATA = process.env.JH_DATA ? path.resolve(process.env.JH_DATA) : path.join(ROOT, 'data');
 
-// Found jobs are kept in one file per region; they share one id sequence, and
-// readTsv/writeTsv/appendTsv('pipeline') treat them as a single table.
-export const PIPELINE_FILES = {
-  india: path.join(DATA, 'pipeline-india.tsv'),
-  us: path.join(DATA, 'pipeline-us.tsv'),
-};
-const regionFile = (r) => PIPELINE_FILES[r?.region] || PIPELINE_FILES.india;
+let ACTIVE = null;
+/** Make `name` the person whose data readTsv/writeTsv/appendTsv use. */
+export function useProfile(name) {
+  ACTIVE = name || null;
+  return profileDataDir();
+}
+export const activeProfile = () => ACTIVE;
+/** data/profiles/<name>/ for the active person (DATA itself when none is set). */
+export const profileDataDir = (name = ACTIVE) => (name ? path.join(DATA, 'profiles', name) : DATA);
 
-export const FILES = {
-  pipeline: path.join(DATA, 'pipeline.tsv'), // pre-split file; scripts/split-pipeline.mjs migrates it
-  runs: path.join(DATA, 'scan-runs.tsv'),
-  applications: path.join(DATA, 'applications.tsv'),
-};
+// Found jobs are kept in one file per region (india, world); they share one id sequence, and
+// readTsv/writeTsv/appendTsv('pipeline') treat them as a single table.
+export const REGIONS = ['india', 'world'];
+export const pipelineFiles = () => ({
+  india: path.join(profileDataDir(), 'pipeline-india.tsv'),
+  world: path.join(profileDataDir(), 'pipeline-world.tsv'),
+});
+const regionFile = (r) => (r?.region === 'india' ? pipelineFiles().india : pipelineFiles().world);
+
+export const files = () => ({
+  runs: path.join(profileDataDir(), 'scan-runs.tsv'),
+  applications: path.join(profileDataDir(), 'applications.tsv'),
+});
 
 export const COLUMNS = {
   pipeline: ['id', 'found', 'region', 'company', 'title', 'location', 'workplace', 'lpa', 'salary', 'posted', 'url', 'source', 'status'],
@@ -32,13 +47,12 @@ const clean = (v) => String(v ?? '').replace(/[\t\r\n]+/g, ' ').trim();
 
 export function readTsv(name) {
   if (name === 'pipeline') {
-    if (fs.existsSync(FILES.pipeline))
-      throw new Error('data/pipeline.tsv is from before the India/US split. Run `node scripts/split-pipeline.mjs` once.');
-    return Object.values(PIPELINE_FILES)
+    return Object.values(pipelineFiles())
       .flatMap((f) => readFile(f, name))
+      .map((r) => (r.region === 'india' ? r : { ...r, region: 'world' })) // older rows said 'us'
       .sort((a, b) => Number(a.id) - Number(b.id));
   }
-  return readFile(FILES[name], name);
+  return readFile(files()[name], name);
 }
 
 function readFile(file, name) {
@@ -54,14 +68,14 @@ function readFile(file, name) {
 
 export function writeTsv(name, rows) {
   if (name === 'pipeline') {
-    for (const f of Object.values(PIPELINE_FILES)) writeFile(f, name, rows.filter((r) => regionFile(r) === f));
+    for (const f of Object.values(pipelineFiles())) writeFile(f, name, rows.filter((r) => regionFile(r) === f));
     return;
   }
-  writeFile(FILES[name], name, rows);
+  writeFile(files()[name], name, rows);
 }
 
 function writeFile(file, name, rows) {
-  fs.mkdirSync(DATA, { recursive: true });
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   const cols = COLUMNS[name];
   const body = rows.map((r) => cols.map((c) => clean(r[c])).join('\t'));
   const tmp = `${file}.tmp`;
@@ -71,25 +85,25 @@ function writeFile(file, name, rows) {
 
 export function appendTsv(name, rows) {
   if (name === 'pipeline') {
-    for (const f of Object.values(PIPELINE_FILES)) appendFile(f, name, rows.filter((r) => regionFile(r) === f));
+    for (const f of Object.values(pipelineFiles())) appendFile(f, name, rows.filter((r) => regionFile(r) === f));
     return;
   }
-  appendFile(FILES[name], name, rows);
+  appendFile(files()[name], name, rows);
 }
 
 function appendFile(file, name, rows) {
   if (!rows.length) return;
-  fs.mkdirSync(DATA, { recursive: true });
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   const cols = COLUMNS[name];
   if (!fs.existsSync(file)) fs.writeFileSync(file, cols.join('\t') + '\n');
   fs.appendFileSync(file, rows.map((r) => cols.map((c) => clean(r[c])).join('\t')).join('\n') + '\n');
 }
 
-/** Append one entry to data/activity.jsonl (the dashboard's Activity log). who: you | runner | scan | claude | system */
+/** Append one entry to the person's activity.jsonl (the dashboard's Activity log). who: you | runner | scan | claude | system */
 export function logActivity(who, text, extra = {}) {
   const e = { t: new Date().toISOString(), who, text, ...extra };
-  fs.mkdirSync(DATA, { recursive: true });
-  fs.appendFileSync(path.join(DATA, 'activity.jsonl'), JSON.stringify(e) + '\n');
+  fs.mkdirSync(profileDataDir(), { recursive: true });
+  fs.appendFileSync(path.join(profileDataDir(), 'activity.jsonl'), JSON.stringify(e) + '\n');
   return e;
 }
 
@@ -103,7 +117,7 @@ export function loadYaml(rel, { optional = false } = {}) {
     if (optional) return null;
     throw new Error(`Missing ${rel}. See README.md (Setup).`);
   }
-  return yaml.load(fs.readFileSync(file, 'utf8')) || {};
+  return YAML.parse(fs.readFileSync(file, 'utf8')) || {};
 }
 
 export const today = () => new Date().toISOString().slice(0, 10);

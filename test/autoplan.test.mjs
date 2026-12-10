@@ -79,10 +79,11 @@ test('pickOption is strict', () => {
   assert.equal(pickOption(['India', 'Indonesia'], 'Ind'), null);
 });
 
-test('sites: form URLs and job-site guard', () => {
-  assert.equal(formUrl('https://jobs.lever.co/acme/123'), 'https://jobs.lever.co/acme/123/apply');
-  assert.equal(formUrl('https://jobs.lever.co/acme/123/apply'), 'https://jobs.lever.co/acme/123/apply');
-  assert.equal(formUrl('https://jobs.ashbyhq.com/acme/abc'), 'https://jobs.ashbyhq.com/acme/abc/application');
+test('sites: form URLs and job-site guard', async () => {
+  assert.equal(await formUrl('https://jobs.lever.co/acme/123'), 'https://jobs.lever.co/acme/123/apply');
+  assert.equal(await formUrl('https://jobs.lever.co/acme/123/apply'), 'https://jobs.lever.co/acme/123/apply');
+  assert.equal(await formUrl('https://jobs.ashbyhq.com/acme/abc'), 'https://jobs.ashbyhq.com/acme/abc/application');
+  assert.equal(await formUrl('https://job-boards.greenhouse.io/acme/jobs/1'), 'https://job-boards.greenhouse.io/acme/jobs/1');
   assert.equal(siteFor('https://acme.wd5.myworkdayjobs.com/en-US/x').name, 'workday');
   assert.ok(isJobSite('https://www.linkedin.com/jobs/view/1'));
   assert.ok(!isJobSite('https://jobs.lever.co/acme/1'));
@@ -98,4 +99,28 @@ test('click guard: never sends, never signs in elsewhere', async () => {
   assert.equal(clickRefusal('Apply for this job', false), null);
   assert.equal(clickRefusal('Next', true), null);
   assert.equal(clickRefusal('Save and continue', true), null);
+});
+
+// Shape of Workday's "My Information" page (Deutsche Bank, Dec 2026), trimmed: the country code is its own
+// control, the extension is not the number, and the device type is a "Select One" dropdown.
+test('phone parts: national number beside a country code, no number in the extension, mobile type', () => {
+  const workday = [
+    { sel: '#phoneNumber--countryPhoneCode', type: 'combo', label: 'Country Phone Code*', required: true, value: 'India (+91)' },
+    { sel: '#phoneNumber--phoneNumber', type: 'text', label: 'Phone Number*', required: true, value: '' },
+    { sel: '#phoneNumber--extension', type: 'text', label: 'Phone Extension', required: false, value: '' },
+    { sel: '#phoneNumber--phoneType', type: 'combo', label: 'Phone Device Type*', required: true, value: '' },
+  ];
+  const { plan, open, skipped } = buildPlan(workday, profile);
+  assert.deepEqual(plan.map((s) => [s.sel, s.do, s.value]), [
+    ['#phoneNumber--phoneNumber', 'fill', '90000 00000'],
+    ['#phoneNumber--phoneType', 'combo', 'Mobile'],
+  ]);
+  assert.deepEqual(skipped.map((f) => f.sel), ['#phoneNumber--extension']);
+  assert.equal(open.length, 0);
+  // Without a country-code control the number keeps its +91; a non-Indian number gets no device type.
+  assert.equal(buildPlan([workday[1]], profile).plan[0].value, '+91 90000 00000');
+  const us = { ...profile, candidate: { ...profile.candidate, phone: '+1 415 555 0100' } };
+  assert.deepEqual(buildPlan([workday[3]], us).open.map((f) => f.sel), ['#phoneNumber--phoneType']);
+  assert.equal(standardKey('Phone Extension'), null);
+  assert.equal(standardKey('Mobile Phone'), 'phone');
 });

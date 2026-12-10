@@ -13,12 +13,14 @@
     "tracker": "node src/tracker.mjs",
     "apply": "node src/apply.mjs",
     "cv": "node src/cv-extract.mjs",
-    "setup:jobspy": "python3 -m venv .venv && .venv/bin/pip install -q python-jobspy",
+    "setup:python": "sh scripts/setup-python.sh",
     "test": "node --test test/*.test.mjs",
-    "dashboard": "node dashboard/server.mjs"
+    "dashboard": "node dashboard/server.mjs",
+    "score": "node src/score.mjs",
+    "jd:naukri": "node src/jd-naukri.mjs",
+    "setup": "npm install && npx playwright install chromium && npm run setup:python"
   },
   "dependencies": {
-    "js-yaml": "^4.1.0",
     "pdfjs-dist": "^4.10.38",
     "playwright": "^1.50.0",
     "yaml": "^2.9.1"

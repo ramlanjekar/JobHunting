@@ -11,6 +11,16 @@ const PORT = Number(process.env.JH_CDP_PORT || 9333);
 const STATE = path.join(DATA, 'apply-session.json');
 const WINDOW = path.join(path.dirname(fileURLToPath(import.meta.url)), 'window.mjs');
 
+/** Job boards that can be applied on once the person signs in to them in the apply window (`apply.mjs login`).
+ *  Indeed is listed for the person's own use only: its jobs are never applied on through Indeed (CLAUDE.md). */
+export const SIGN_IN_PAGES = {
+  naukri: 'https://www.naukri.com/nlogin/login',
+  internshala: 'https://internshala.com/login/user',
+  wellfound: 'https://wellfound.com/login',
+  glassdoor: 'https://www.glassdoor.co.in/profile/login_input.htm',
+  indeed: 'https://secure.indeed.com/auth',
+};
+
 export const browserDir = (profile) => path.join(DATA, 'apply-browsers', profile); // fresh per person; never your own browser's
 
 export function readState() {

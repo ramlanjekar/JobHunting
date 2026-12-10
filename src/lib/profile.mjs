@@ -3,7 +3,7 @@
 // Pick one with --profile <name> or JH_PROFILE; with a single profile it is picked for you.
 import fs from 'node:fs';
 import path from 'node:path';
-import yaml from 'js-yaml';
+import YAML from 'yaml';
 import { ROOT } from './store.mjs';
 
 export const PROFILES = path.join(ROOT, 'profiles');
@@ -26,7 +26,7 @@ export function resolveProfileName(name = process.env.JH_PROFILE) {
   throw new Error(`Several profiles (${all.join(', ')}). Pass --profile <name> or set JH_PROFILE.`);
 }
 
-const readYaml = (file, fallback) => (fs.existsSync(file) ? yaml.load(fs.readFileSync(file, 'utf8')) ?? fallback : fallback);
+const readYaml = (file, fallback) => (fs.existsSync(file) ? YAML.parse(fs.readFileSync(file, 'utf8')) ?? fallback : fallback);
 
 /** Normalize answers.yml entries to { q: string[], a: string }. */
 export function normalizeAnswers(list) {
@@ -97,13 +97,20 @@ export function loadSoftFilters(profile) {
   const file = profile.softFiltersPath;
   if (!fs.existsSync(file)) return { path: file, exists: false, rules: [], errors: [] };
   try {
-    return { path: file, exists: true, ...validateSoftFilters(yaml.load(fs.readFileSync(file, 'utf8'))) };
+    return { path: file, exists: true, ...validateSoftFilters(YAML.parse(fs.readFileSync(file, 'utf8'))) };
   } catch (e) {
     return { path: file, exists: true, rules: [], errors: [`not valid YAML: ${e.message.split('\n')[0]}`] };
   }
 }
 
 const ANSWERS_HEAD = '# Saved answers to application questions (see profiles/example/answers.yml).\n';
+
+/** answers.yml text: one block entry per answer, its phrase list inline (`q: [a, b]`). */
+function dumpAnswers(list) {
+  const doc = new YAML.Document(list);
+  YAML.visit(doc, { Seq(_, node, path) { if (path.length > 1) node.flow = true; } });
+  return ANSWERS_HEAD + doc.toString({ lineWidth: 120, flowCollectionPadding: false });
+}
 
 /** Remove the saved answer whose phrases include any of `phrases`. Returns true if one was removed. */
 export function removeAnswer(profile, phrases) {
@@ -113,7 +120,7 @@ export function removeAnswer(profile, phrases) {
   const want = phrases.map(key);
   const keep = list.filter((e) => ![].concat(e.q).map(key).some((q) => want.includes(q)));
   if (keep.length === list.length) return false;
-  fs.writeFileSync(profile.answersPath, ANSWERS_HEAD + yaml.dump(keep, { lineWidth: 120, flowLevel: 2 }));
+  fs.writeFileSync(profile.answersPath, dumpAnswers(keep));
   return true;
 }
 
@@ -126,6 +133,6 @@ export function saveAnswer(profile, phrases, answer, note) {
   const entry = { q: phrases, a: answer, ...(note ? { note } : {}) };
   if (same >= 0) list[same] = entry;
   else list.push(entry);
-  fs.writeFileSync(profile.answersPath, ANSWERS_HEAD + yaml.dump(list, { lineWidth: 120, flowLevel: 2 }));
+  fs.writeFileSync(profile.answersPath, dumpAnswers(list));
   return entry;
 }

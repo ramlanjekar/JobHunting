@@ -61,7 +61,19 @@ test('regionOf: India locations, India-open remote, everything else US', async (
   assert.equal(regionOf({ location: 'Remote, Global', workplace: 'remote', source: 'ashby' }), 'india');
   assert.equal(regionOf({ location: 'Remote - APAC', source: 'greenhouse' }), 'india');
   assert.equal(regionOf({ location: 'Work from home', source: 'internshala' }), 'india');
-  assert.equal(regionOf({ location: 'Indianapolis, Indiana', source: 'greenhouse' }), 'us');
-  assert.equal(regionOf({ location: 'Remote · United States', workplace: 'remote', source: 'wellfound' }), 'us');
-  assert.equal(regionOf({ location: 'Remote', workplace: 'remote', source: 'hackernews' }), 'us');
+  assert.equal(regionOf({ location: 'Indianapolis, Indiana', source: 'greenhouse' }), 'world');
+  assert.equal(regionOf({ location: 'Remote · United States', workplace: 'remote', source: 'wellfound' }), 'world');
+  assert.equal(regionOf({ location: 'Remote', workplace: 'remote', source: 'hackernews' }), 'world');
+});
+
+test('salary: 18 LPA floor by the top of the range; a monthly figure from a board scrape is read as monthly', async () => {
+  const { plausibleLpa } = await import('../src/lib/filters.mjs');
+  const s = buildSalaryFilter({ min_lpa: 18, fx_to_inr: { USD: 88 } });
+  assert.ok(s({ salary: { min: 1000000, max: 1800000, currency: 'INR' } }).ok, 'top of the range counts');
+  assert.equal(s({ salary: { min: 1000000, max: 1790000, currency: 'INR' } }).ok, false);
+  assert.ok(s({ salary: { min: 166000, max: 198000, currency: 'INR' }, source: 'jobspy:indeed' }).ok, '198k labelled yearly is a monthly figure');
+  assert.equal(s({ salary: { min: 166000, max: 198000, currency: 'INR' }, source: 'internshala' }).ok, false);
+  assert.equal(plausibleLpa(0.6, 'jobspy:indeed'), 7.2);
+  assert.equal(plausibleLpa(25, 'jobspy:indeed'), 25);
+  assert.equal(plausibleLpa(null, 'jobspy:indeed'), null);
 });

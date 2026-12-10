@@ -1,0 +1,7 @@
+# Company job boards (ATS) this person tracks. Onboarding suggests and checks these.
+# Add one: its board URL must look like jobs.ashbyhq.com/<slug>, job-boards.greenhouse.io/<slug>,
+# jobs.lever.co/<slug>, apply.workable.com/<slug> or <tenant>.wdN.myworkdayjobs.com/<site>.
+# Check it: npm run scan -- --profile <name> --company <name> --dry-run
+companies: []
+#  - name: Sarvam AI
+#    careers_url: https://jobs.ashbyhq.com/sarvam

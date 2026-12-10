@@ -4,6 +4,14 @@
 const UA = 'Mozilla/5.0 (compatible; JobHuntingNew/1.0; personal job search)';
 const lastHit = new Map();
 
+// Defaults for every request; the scan sets them from config/scan-settings.yml (http:).
+const DEFAULTS = { timeoutMs: 20000, retries: 2, gapMs: 250 };
+export function setHttpDefaults({ timeout_ms, retries, gap_ms } = {}) {
+  if (Number(timeout_ms) > 0) DEFAULTS.timeoutMs = Number(timeout_ms);
+  if (Number(retries) >= 0 && retries !== '' && retries != null) DEFAULTS.retries = Number(retries);
+  if (Number(gap_ms) >= 0 && gap_ms !== '' && gap_ms != null) DEFAULTS.gapMs = Number(gap_ms);
+}
+
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function pace(url, gapMs) {
@@ -22,7 +30,7 @@ export const BROWSER_UA =
 
 export async function fetchJson(
   url,
-  { timeoutMs = 20000, retries = 2, gapMs = 250, headers = {}, method = 'GET', body, as = 'json' } = {},
+  { timeoutMs = DEFAULTS.timeoutMs, retries = DEFAULTS.retries, gapMs = DEFAULTS.gapMs, headers = {}, method = 'GET', body, as = 'json' } = {},
 ) {
   let lastErr;
   for (let attempt = 0; attempt <= retries; attempt++) {

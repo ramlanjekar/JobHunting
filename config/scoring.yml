@@ -1,0 +1,39 @@
+# Fit scoring: the dashboard's "Apply soft filtering" button (India / Rest of world panels) and `npm run score`.
+# Each job is compared one-on-one with the profile (cv.md, profile.yml, soft-filters.yml as preferences), never
+# with the other jobs. The model scores three dimensions 0-100, with evidence:
+#   technical    do the job's required skills match the candidate's skills
+#   experience   has the candidate done this kind of work (same domain and role type, similar projects)
+#   discrepancy  does anything in the posting rule them out (years, seniority, degree, visa, location,
+#                joining date, salary, preferences); 100 = nothing does
+# Code (src/lib/fit.mjs) combines them into the 0-100 fit score. Results: data/fit-scores.json (by job URL).
+
+# Any Claude CLI --model value: haiku, sonnet, opus, or a full model id. Swap the scorer here.
+model: haiku
+# Claude CLI --effort: low | medium | high (leave empty for the model's default).
+effort: medium
+# Jobs per request (1-50). Each is still scored on its own, never against the rest of the batch. Smaller
+# batches keep more attention on each posting; in a 2026-12-08 test, 15 per call matched 1 per call within a few points.
+batch_size: 30
+# How the three dimensions become the fit score. Change these and every stored score is re-ranked at once
+# (no new model calls): the dimension scores are stored, the total is worked out on read.
+#   harmonic    1 / sum(weight / score): one low dimension pulls the total down hard, a 0 sinks it
+#   arithmetic  sum(weight * score): a plain weighted average
+#   geometric   product(score ^ weight): in between
+combine: harmonic
+# Relative weights (they are scaled to add up to 1). Discrepancy counts double: a job that rules you out
+# should sink. It is not higher because then a wrong-field job with nothing ruling you out still scored
+# "Moderate" (2026-12-08 test: a Go security job scored 46 at 0.665, 36 at 0.5).
+weights:
+  technical: 0.25
+  experience: 0.25
+  discrepancy: 0.5
+# Description kept per job: the opening lines and the requirements / qualifications part, up to this length.
+max_description_chars: 3500
+# Requests to Claude at the same time, and description downloads at the same time.
+parallel: 3
+fetch_parallel: 6
+# Naukri descriptions come with the scan (config/jobspy.yml: site_options.naukri.fetch_description). For older
+# Naukri jobs without one, true opens them one at a time in a visible browser window before scoring
+# (src/lib/naukri-jd.mjs; `npm run jd:naukri` does the same by hand). naukri_delay_ms: pause between pages.
+naukri_browser: false
+naukri_delay_ms: 5000

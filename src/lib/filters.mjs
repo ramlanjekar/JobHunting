@@ -73,12 +73,22 @@ export function toLpa(salary, fx = {}) {
   return Math.round(((top * rate) / 1e5) * 10) / 10;
 }
 
+/**
+ * Salaries scraped from Indian job boards (Job Sites: Indeed, Naukri) often carry a monthly figure labelled
+ * yearly ("166k-198k INR" = 2 LPA). A full-time role under 3 LPA a year is implausible there, so such a
+ * figure is read as monthly (x12). Other sources keep their value (an Internshala "2 LPA" is real).
+ */
+export function plausibleLpa(lpa, source = '') {
+  if (lpa == null || !(lpa > 0)) return lpa;
+  return String(source).startsWith('jobspy:') && lpa < 3 ? Math.round(lpa * 12 * 10) / 10 : lpa;
+}
+
 export function buildSalaryFilter(cfg = {}) {
   const min = Number(cfg.min_lpa || 0);
   const fx = cfg.fx_to_inr || {};
   const keepMissing = cfg.keep_missing !== false;
   return (job) => {
-    const lpa = toLpa(job.salary, fx);
+    const lpa = plausibleLpa(toLpa(job.salary, fx), job.source);
     job.lpa = lpa;
     if (lpa === null) return keepMissing ? { ok: true } : { ok: false, reason: 'salary_missing' };
     return lpa >= min ? { ok: true } : { ok: false, reason: 'salary' };
@@ -104,17 +114,17 @@ const INDIA_RE =
 // Remote roles open to these can be done from India.
 const FROM_INDIA_RE = /\b(apac|asia|asia[\s-]pacific|global|globally|worldwide|anywhere)\b/i;
 // Sites that only list Indian jobs.
-const INDIA_SOURCES = new Set(['internshala', 'jobspy:naukri']);
+const INDIA_SOURCES = new Set(['internshala', 'jobspy:naukri']); // jobspy:<site> = a Job Sites result
 
 /**
  * 'india' if the job is in India or is remote and open to India/APAC/Asia/global;
- * otherwise 'us' (US / North America roles, and remote roles that name no region, which
- * are mostly US-based). A job listing Pune and New York counts as India.
+ * otherwise 'world' (rest of the world: US, Europe..., and remote roles that name no region).
+ * A job listing several places goes to India when one of them is in India.
  */
 export function regionOf(job) {
   const loc = job.location || '';
   if (INDIA_SOURCES.has(job.source) || INDIA_RE.test(loc)) return 'india';
   const remote = job.workplace === 'remote' || REMOTE_RE.test(loc);
   if (remote && FROM_INDIA_RE.test(loc)) return 'india';
-  return 'us';
+  return 'world';
 }

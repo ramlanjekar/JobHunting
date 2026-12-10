@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fit score calculator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#fafaf8; --fg:#222; --mut:#666; --line:#ddd; --acc:#534AB7; --ok:#0F6E56; --warn:#854F0B; --bad:#A32D2D; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1c1c1b; --fg:#eee; --mut:#aaa; --line:#3a3a38; --acc:#AFA9EC; --ok:#5DCAA5; --warn:#EF9F27; --bad:#F09595; } }
+  body { font: 15px/1.6 system-ui, sans-serif; background:var(--bg); color:var(--fg); max-width:760px; margin:0 auto; padding:24px; }
+  h1 { font-size:20px; font-weight:500; margin:0 0 4px; } h2 { font-size:16px; font-weight:500; margin:24px 0 8px; }
+  p.m { color:var(--mut); margin:0 0 16px; font-size:14px; }
+  .row { display:grid; grid-template-columns: 110px 1fr 44px 90px 44px; gap:10px; align-items:center; margin:6px 0; }
+  .row label { font-size:14px; } .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .w { color:var(--mut); font-size:13px; text-align:right; }
+  input[type=range] { width:100%; accent-color:var(--acc); }
+  select { background:transparent; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:4px 6px; }
+  .card { border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:16px; }
+  .big { font-size:34px; font-weight:500; font-variant-numeric:tabular-nums; }
+  .band { display:inline-block; margin-left:12px; padding:2px 10px; border-radius:999px; border:1px solid currentColor; font-size:14px; }
+  .bar { height:10px; border-radius:5px; background:var(--line); position:relative; margin:12px 0 4px; overflow:hidden; }
+  .bar span { position:absolute; top:0; bottom:0; background:var(--acc); }
+  .ticks { display:flex; justify-content:space-between; font-size:12px; color:var(--mut); }
+  ul.f { margin:8px 0 0; padding-left:18px; } ul.f li { margin:2px 0; }
+  code { font-family: ui-monospace, monospace; font-size:13px; }
+  .gates { display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; }
+  .gates div { display:flex; flex-direction:column; gap:4px; font-size:14px; }
+  .math { font-family: ui-monospace, monospace; font-size:13px; color:var(--mut); margin-top:8px; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Fit score calculator</h1>
+<p class="m">Haiku gives the four dimension scores and the gate verdicts. Code does everything on this page: the weighted sum, the band, the vetoes and the flags. Move the sliders to see how each part changes the result.</p>
+
+<h2>Dimension scores (from Haiku) and weights (from config)</h2>
+<div id="dims"></div>
+<p class="m" id="wsum"></p>
+
+<h2>Gates and signals</h2>
+<div class="gates">
+  <div>Location<select id="loc"><option>PASS</option><option>FLAG</option><option>FAIL</option></select></div>
+  <div>Language<select id="lang"><option>PASS</option><option>FLAG</option><option>FAIL</option></select></div>
+  <div>Eligibility<select id="elig"><option>PASS</option><option>UNVERIFIED</option><option>FAIL</option></select></div>
+  <div>Posted (days ago)<input id="age" type="number" min="0" value="5"></div>
+  <div>Deadline in (days, blank = none)<input id="dl" type="number" placeholder="none"></div>
+  <div>Earlier application at company<select id="prior"><option value="">none</option><option>rejected</option><option>applied</option></select></div>
+</div>
+
+<div class="card">
+  <span class="big" id="score">0</span><span class="band" id="band"></span>
+  <div class="bar"><span id="fill"></span></div>
+  <div class="ticks"><span>0</span><span>30 Weak</span><span>45 Moderate</span><span>60 Good</span><span>75 Strong</span><span>100</span></div>
+  <div class="math" id="math"></div>
+  <ul class="f" id="flags"></ul>
+</div>
+
+<script>
+const DIMS = [
+  { id:'technical',  label:'Technical',  v:82, w:30 },
+  { id:'experience', label:'Experience', v:70, w:25 },
+  { id:'behavioral', label:'Behavioral', v:65, w:15 },
+  { id:'career',     label:'Career',     v:80, w:30 },
+];
+const BANDS = [[75,'Strong Fit','var(--ok)'],[60,'Good Fit','var(--ok)'],[45,'Moderate Fit','var(--warn)'],[30,'Weak Fit','var(--bad)'],[0,'Poor Fit','var(--bad)']];
+const dimsEl = document.getElementById('dims');
+DIMS.forEach(d => {
+  const r = document.createElement('div'); r.className = 'row';
+  r.innerHTML = `<label>${d.label}</label><input type="range" min="0" max="100" value="${d.v}" id="s-${d.id}"><span class="num" id="v-${d.id}">${d.v}</span>` +
+    `<input type="range" min="0" max="60" value="${d.w}" id="w-${d.id}"><span class="w" id="wv-${d.id}">${d.w}%</span>`;
+  dimsEl.appendChild(r);
+});
+const $ = id => document.getElementById(id);
+
+function overall(scores, weights) {
+  const wTotal = weights.reduce((a,b)=>a+b,0);
+  if (wTotal === 0) return 0;
+  const raw = scores.reduce((acc,s,i)=>acc + s*weights[i], 0) / wTotal;
+  return Math.round(Math.round(raw * 100) / 100);
+}
+
+function render() {
+  const s = DIMS.map(d => +$('s-'+d.id).value), w = DIMS.map(d => +$('w-'+d.id).value);
+  DIMS.forEach((d,i) => { $('v-'+d.id).textContent = s[i]; $('wv-'+d.id).textContent = w[i] + '%'; });
+  const wt = w.reduce((a,b)=>a+b,0);
+  $('wsum').textContent = wt === 100 ? 'Weights add up to 100%.' : `Weights add up to ${wt}%: the code divides by the total, so the score stays on a 0-100 scale.`;
+  const score = overall(s, w);
+  const [, name, color] = BANDS.find(b => score >= b[0]);
+  $('score').textContent = score;
+  $('band').textContent = name; $('band').style.color = color;
+  $('fill').style.width = score + '%';
+  $('math').textContent = s.map((v,i)=>`${(w[i]/ (wt||1)).toFixed(2)}×${v}`).join(' + ') + ` = ${score}`;
+
+  const flags = [], loc = $('loc').value, lang = $('lang').value, elig = $('elig').value;
+  const age = $('age').value === '' ? null : +$('age').value, dl = $('dl').value === '' ? null : +$('dl').value, prior = $('prior').value;
+  let out = false;
+  if (elig === 'FAIL') { out = true; flags.push('Excluded: eligibility FAIL. Not scored at all; the quoted wording is shown to you.'); }
+  if (loc === 'FAIL') { out = true; flags.push('Excluded: location FAIL (for example relocation). The score is kept but the job leaves the shortlist.'); }
+  if (lang === 'FAIL') { out = true; flags.push('Excluded: language FAIL (a language you do not list).'); }
+  if (dl !== null && dl < 0) { out = true; flags.push('Expired: the deadline has passed.'); }
+  if (elig === 'UNVERIFIED') flags.push('⚠ Eligibility unverified: the posting says nothing. Check the employer\'s site.');
+  if (loc === 'FLAG') flags.push('⚠ Location FLAG (for example heavy travel).');
+  if (lang === 'FLAG') flags.push('⚠ Language FLAG: required level may be above yours.');
+  if (age !== null && age > 30) flags.push(`⚠ Posted ${age} days ago (over 30): a warning, never a veto.`);
+  if (dl !== null && dl >= 0 && dl <= 7) flags.push('🔥 Deadline within 7 days: wins ties when sorting.');
+  if (prior === 'rejected') flags.push('⚠ Rejected at this company before: check for a re-apply cool-down.');
+  if (prior === 'applied') flags.push('⚠ Application already in progress at this company.');
+  if (!flags.length) flags.push('No vetoes or flags. The job is ranked by its score alone.');
+  if (!out) flags.unshift('On the shortlist. Flags never change the number above.');
+  $('flags').innerHTML = flags.map(f => `<li>${f}</li>`).join('');
+  $('score').style.opacity = out ? .4 : 1;
+}
+document.querySelectorAll('input,select').forEach(el => el.addEventListener('input', render));
+render();
+</script>
+</body>
+</html>

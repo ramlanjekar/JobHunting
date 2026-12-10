@@ -1,4 +1,4 @@
-// Per-region list rules (config/lists.yml): the scan keeps a job at all; the basic rule puts it in
+// Per-region list rules, one file per person (profiles/<name>/search/lists.yml): the scan keeps a job at all; the basic rule puts it in
 // its region's Basic list; the advanced rule (on top of basic) picks the Advanced list.
 //
 // A rule is a group { join: any|all, rules: [leaf | group] }; a leaf is { field, op, value }.
@@ -6,9 +6,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
-import { ROOT } from '../../src/lib/store.mjs';
+import { ROOT, activeProfile } from '../../src/lib/store.mjs';
+import { plausibleLpa } from '../../src/lib/filters.mjs';
 
-export const LISTS_FILE = path.join(ROOT, 'config/lists.yml');
+/** The person's lists.yml (the active profile's unless one is named); the example's when they have none yet. */
+export function listsFile(profile = activeProfile(), { forWrite = false } = {}) {
+  const own = profile && path.join(ROOT, 'profiles', profile, 'search', 'lists.yml');
+  if (own && (forWrite || fs.existsSync(own))) return own;
+  return path.join(ROOT, 'profiles', 'example', 'search', 'lists.yml');
+}
 
 export const FIELDS = {
   location: { label: 'Location', type: 'text' },
@@ -19,10 +25,10 @@ export const FIELDS = {
   salary_lpa: { label: 'Salary (LPA)', type: 'number' },
   posted_days: { label: 'Posted (days ago)', type: 'number' },
   found_days: { label: 'Found (days ago)', type: 'number' },
-  fit: { label: 'Fit score', type: 'number' },
+  fit: { label: 'Fit score (0-100)', type: 'number' },
 };
 export const OPS = {
-  text: { contains: 'contains', not_contains: 'does not contain', is: 'is', is_not: 'is not' },
+  text: { contains: 'contains', not_contains: 'does not contain', has_word: 'has the word', lacks_word: 'does not have the word', is: 'is', is_not: 'is not' },
   enum: { is: 'is', is_not: 'is not' },
   number: { gte: 'at least', lte: 'at most', gte_or_missing: 'at least (or missing)', lte_or_missing: 'at most (or missing)' },
 };
@@ -39,25 +45,28 @@ const DEFAULT = {
 };
 
 const HEAD = `# Region lists shown in the dashboard. Edited from the dashboard's Filters page.
-# india = data/pipeline-india.tsv, world = data/pipeline-us.tsv (everything not India).
+# india = data/profiles/<name>/pipeline-india.tsv, world = pipeline-world.tsv (rest of world).
 # A rule is { join: any|all, rules: [...] }; each rule is { field, op, value } or another group.
 # Fields: ${Object.keys(FIELDS).join(', ')}.
-# Ops: contains, not_contains, is, is_not (text); gte, lte, gte_or_missing, lte_or_missing (numbers).
+# Ops: contains, not_contains, has_word, lacks_word (whole word: "java" never matches "JavaScript"), is, is_not (text); gte, lte, gte_or_missing, lte_or_missing (numbers).
 # advanced applies on top of basic; with no rules the Advanced list is empty ("not defined yet").
 `;
 
-export function loadLists() {
-  if (!fs.existsSync(LISTS_FILE)) return structuredClone(DEFAULT);
-  const y = YAML.parse(fs.readFileSync(LISTS_FILE, 'utf8')) || {};
+export function loadLists(profile) {
+  const f = listsFile(profile);
+  if (!fs.existsSync(f)) return structuredClone(DEFAULT);
+  const y = YAML.parse(fs.readFileSync(f, 'utf8')) || {};
   const out = structuredClone(DEFAULT);
   for (const r of ['india', 'world']) for (const k of ['basic', 'advanced']) if (y[r]?.[k]) out[r][k] = clean(y[r][k]);
   return out;
 }
 
-export function saveLists(lists) {
+export function saveLists(lists, profile) {
   const out = {};
   for (const r of ['india', 'world']) out[r] = { basic: clean(lists[r]?.basic), advanced: clean(lists[r]?.advanced) };
-  fs.writeFileSync(LISTS_FILE, HEAD + YAML.stringify(out));
+  const f = listsFile(profile, { forWrite: true });
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, HEAD + YAML.stringify(out));
   return out;
 }
 
@@ -81,10 +90,10 @@ export function enrich(row, fit) {
     ...row,
     region: row.region === 'india' ? 'india' : 'world',
     workplace: wp,
-    salary_lpa: row.lpa === '' || row.lpa == null || isNaN(Number(row.lpa)) ? null : Number(row.lpa),
+    salary_lpa: row.lpa === '' || row.lpa == null || isNaN(Number(row.lpa)) ? null : plausibleLpa(Number(row.lpa), row.source),
     posted_days: daysSince(row.posted),
     found_days: daysSince(row.found),
-    fit: fit?.fit ?? null,
+    fit: fit?.dims ? fit.score : null, // 0-100 from src/lib/fit.mjs; older 1-10 scores count as not scored
     fitInfo: fit || null,
   };
 }
@@ -101,7 +110,11 @@ function leaf(job, { field, op, value }) {
   }
   const a = String(v ?? '').toLowerCase();
   const terms = String(value ?? '').toLowerCase().split(/\s*[|,]\s*/).filter(Boolean); // "Pune|Mumbai" = either
+  // Whole word: letters or digits on neither side, so "java" is not found in "JavaScript" but is in "Java/Spring".
+  const word = (t) => new RegExp(`(^|[^\\p{L}\\p{N}])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`, 'u').test(a);
   switch (op) {
+    case 'has_word': return terms.some(word);
+    case 'lacks_word': return !terms.some(word);
     case 'contains': return terms.some((t) => a.includes(t));
     case 'not_contains': return !terms.some((t) => a.includes(t));
     case 'is': return terms.some((t) => a === t);

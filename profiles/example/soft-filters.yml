@@ -1,12 +1,11 @@
-# Soft filters: plain-language rules Claude checks against the full job description, only when you
-# ask to apply to selected jobs (or ask for a "soft-check"). Never after a scan. Code only stores the
-# rules and the results (`npm run tracker -- softcheck`); it cannot judge them.
+# Preferences and dealbreakers, in plain language. The fit scorer (dashboard "Apply soft filtering",
+# `npm run score`) reads them with your CV: they count in the discrepancy dimension, and a clear
+# conflict caps it at 10, which sinks the fit score. Nothing is dropped
+# automatically; you pick from the ranked list.
 #
-#   id                short slug, used in results ("visa: requires US work authorization")
-#   rule              the rule in plain language
-#   if_not_mentioned  pass | fail | unclear: the verdict when the posting says nothing about it
-#
-# pass -> apply; fail -> not applied, tracked as SoftFailed; unclear -> Claude asks you once per job.
+#   id                short slug
+#   rule              the preference in plain language
+#   if_not_mentioned  pass | fail | unclear: how much the posting's silence should worry the scorer
 rules:
   - id: visa
     rule: >-

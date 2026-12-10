@@ -1,0 +1,12 @@
+# Job boards this person searches. Pages per search and pauses: config/scan-settings.yml.
+internshala:
+  enabled: true
+  searches:                 # use Internshala's category names ("artificial intelligence ai", not "ai")
+    - { keyword: artificial intelligence ai }
+hackernews:
+  enabled: true             # the monthly "Ask HN: Who is hiring?" thread
+wellfound:
+  enabled: true
+  roles: [ai-engineer]      # slugs from wellfound.com/role/<slug>
+  locations: [india]        # slugs from wellfound.com/location/<slug>
+  remote: true              # also the remote page of each role

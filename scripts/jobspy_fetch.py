@@ -11,7 +11,8 @@ defaults < search < site_options, so a regional board keeps its own country/loca
 
 Searches run one after another (gentle on LinkedIn). Within a search each site runs in its
 own thread with its own deadline, so one hung board can't stall the rest.
-Prints one JSON object on stdout: {"jobs": [...], "errors": [...], "sites": {site: count|error}}
+Prints one JSON object on stdout: {"jobs": [...], "errors": [...], "sites": {site: count|error},
+"timing": {site: {"units": searches answered, "ms": total time}}}
 Progress goes to stderr. Public job pages only: no logins, no cookies, no CAPTCHA handling.
 """
 import inspect
@@ -26,7 +27,7 @@ from datetime import date, datetime
 try:
     from jobspy import scrape_jobs
 except ImportError:
-    print(json.dumps({"jobs": [], "fatal": "python-jobspy is not installed in this Python. Run `npm run setup:jobspy`."}))
+    print(json.dumps({"jobs": [], "fatal": "python-jobspy is not installed in this Python. Run `npm run setup:python`."}))
     sys.exit(0)
 
 ALLOWED = set(inspect.signature(scrape_jobs).parameters) - {"verbose", "site_name"}
@@ -47,6 +48,12 @@ def clean(v):
     if hasattr(v, "item"):  # numpy scalar
         return clean(v.item())
     return v
+
+
+def timed_scrape(**kwargs):
+    t0 = time.time()
+    df = scrape_jobs(**kwargs)
+    return df, (time.time() - t0) * 1000
 
 
 def pick(d, unknown):
@@ -70,7 +77,7 @@ def main():
     timeout = float(req.get("site_timeout") or 60)
     with_desc = bool(req.get("keep_description"))
     caps = req.get("site_caps") or {}
-    jobs, errors, sites_seen = [], [], {}
+    jobs, errors, sites_seen, timing = [], [], {}, {}
     if unknown:
         errors.append(f"ignored unknown scrape_jobs options: {', '.join(sorted(unknown))}")
 
@@ -88,7 +95,7 @@ def main():
             kwargs = {**defaults, **pick(s, set()), **site_opts.get(site, {}), "site_name": [site], "verbose": 0}
             if site in caps and (kwargs.get("results_wanted") or 15) > caps[site]:
                 kwargs["results_wanted"] = caps[site]
-            futures[pool.submit(scrape_jobs, **kwargs)] = (site, kwargs)
+            futures[pool.submit(timed_scrape, **kwargs)] = (site, kwargs)
         done, pending = wait(futures, timeout=timeout)
         counts = []
         for f in pending:
@@ -100,7 +107,10 @@ def main():
         for f in done:
             site, kwargs = futures[f]
             try:
-                df = f.result()
+                df, ms = f.result()
+                t = timing.setdefault(site, {"units": 0, "ms": 0})
+                t["units"] += 1
+                t["ms"] += round(ms)
             except Exception as e:  # bad argument or a scraper crash: report and move on
                 errors.append(f"{site} ({label}): {type(e).__name__}: {str(e)[:200]}")
                 if not isinstance(sites_seen.get(site), int):
@@ -123,7 +133,7 @@ def main():
         if delay and i < len(searches) - 1:
             time.sleep(delay)
 
-    json.dump({"jobs": jobs, "errors": errors, "sites": sites_seen}, sys.stdout)
+    json.dump({"jobs": jobs, "errors": errors, "sites": sites_seen, "timing": timing}, sys.stdout)
     sys.stdout.flush()
     os._exit(0)  # don't wait for threads still stuck on a hung board
 

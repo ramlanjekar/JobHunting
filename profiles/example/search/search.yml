@@ -1,0 +1,22 @@
+# Scan rules for this person: what a scan keeps. Onboarding fills this in.
+# Title: at least one positive keyword and no negative one. Case does not matter. Keywords of 3 letters or
+# fewer ("AI") match whole words only. "word:" forces a whole word ("word:Intern" keeps "International").
+title:
+  positive: [AI, Machine Learning, ML, Data Scientist]
+  negative: [Senior, Lead, Manager, Director, word:Intern]
+
+location:
+  any: true                 # true keeps every place; set false to use the rules below
+  cities: []                # on-site, hybrid or remote are all fine here, e.g. [Pune]
+  remote:
+    allow: true
+    allowed_regions: []     # remote jobs naming these are kept, e.g. [India, APAC, Global]
+    blocked_regions: []     # ...otherwise remote jobs naming these are dropped, e.g. [Europe, UK]
+    unspecified_region: keep
+  keep_unknown_location: true
+
+salary:
+  min_lpa: 0                # lowest salary in lakhs a year (top of the posted range); 0 = no floor
+  keep_missing: true        # keep jobs that post no salary
+
+max_posting_age_days: 180

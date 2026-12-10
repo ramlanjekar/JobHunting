@@ -12,7 +12,7 @@ import { fetchJson, sleep } from '../lib/http.mjs';
 import { decodeEntities } from '../lib/html.mjs';
 
 const ORIGIN = 'https://internshala.com';
-const PAGE_DELAY_MS = 1000; // robots.txt Crawl-delay is 1s
+const DEFAULT_PAGE_DELAY_MS = 1000; // robots.txt Crawl-delay is 1s (config/scan-settings.yml boards.internshala.page_delay_ms)
 
 const slug = (s) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, '-');
 
@@ -81,13 +81,17 @@ export function parsePayload(json) {
   return { jobs: cards.map(parseCard).filter(Boolean), rawCount: cards.length };
 }
 
-export async function fetchJobs(cfg = {}) {
+/** track(unit, ms, jobs): called once per page read, for the scan's time-per-source report. */
+export async function fetchJobs(cfg = {}, track = () => {}) {
   const maxPages = Math.min(Number(cfg.max_pages) || 3, 50);
+  const PAGE_DELAY_MS = Number(cfg.page_delay_ms) || DEFAULT_PAGE_DELAY_MS;
   const searches = cfg.searches?.length ? cfg.searches : [{}];
   const jobs = [];
   for (const s of searches) {
     for (let page = 1; page <= maxPages; page++) {
+      const t0 = Date.now();
       const { jobs: rows } = parsePayload(await fetchJson(listingUrl(s, page), { gapMs: PAGE_DELAY_MS }));
+      track('page', Date.now() - t0, rows.length);
       // Past the last job, Internshala pads the page with "similar internships" (not jobs): stop there.
       if (!rows.length) break;
       jobs.push(...rows);

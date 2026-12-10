@@ -6,11 +6,15 @@ export const norm = (s) => String(s || '').toLowerCase().replace(/[*✱:?()]/g, 
 
 // Standard fields: matched only on short labels, so a long custom question
 // ("How many years of experience managing projects...") is never filled from a generic value.
+const PHONE_PART = /\bext(ension)?\b|country (phone )?code|dial(ling)? code|phone country/;
 const STANDARD = [
   [/^(first|given) ?name|^forename/, 'first_name'],
   [/^(last|family) ?name|^surname/, 'last_name'],
   [/^(full |legal |your )?name$|^full name|^legal name|^candidate name/, 'full_name'],
   [/e ?mail/, 'email'],
+  // Parts of a phone field that are not the number: "Phone Extension", "Country Phone Code", "Phone Device Type".
+  [PHONE_PART, null],
+  [/(phone )?(device|number) type|^phone type|type of phone/, 'phone_type'],
   [/phone|mobile|contact number/, 'phone'],
   [/linkedin/, 'linkedin'],
   [/github/, 'github'],
@@ -76,8 +80,13 @@ const LINKISH = /twitter|portfolio|website|blog|\burl\b|dribbble|behance|stack ?
  *  prefilled: fields the site filled by itself that we have no value for: check them
  */
 export function buildPlan(fields, profile) {
-  const c = profile.candidate || {};
+  const c = { ...(profile.candidate || {}) };
   const plan = []; const open = []; const skipped = []; const prefilled = [];
+  // Derived from the phone itself: an Indian mobile number (+91, then 6-9) is a mobile.
+  if (!c.phone_type && /^\+?91[\s-]*[6-9]\d{9}$/.test(String(c.phone || '').replace(/[\s-]/g, ''))) c.phone_type = 'Mobile';
+  // A form with its own country-code control wants the national number only (Workday rejects "+91 ...").
+  if (c.phone && fields.some((f) => /country ?(phone )?code|countryphonecode|dial(ling)? ?code|phone country/i.test(`${f.label} ${f.sel}`)))
+    c.phone = String(c.phone).replace(/^\s*\+\d{1,3}[\s-]*/, '');
   const valueFor = (label) => {
     const ans = findAnswer(label, profile.answers);
     if (ans) return { value: ans.a, from: `answer "${ans.q}"` };
@@ -112,7 +121,7 @@ export function buildPlan(fields, profile) {
       continue;
     }
     if (f.value) { prefilled.push(f); continue; }
-    if (!f.required && (v || LINKISH.test(f.label))) { skipped.push(f); continue; }
+    if (!f.required && (v || LINKISH.test(f.label) || PHONE_PART.test(norm(f.label)))) { skipped.push(f); continue; }
     open.push(f);
   }
   return { plan, open, skipped, prefilled };

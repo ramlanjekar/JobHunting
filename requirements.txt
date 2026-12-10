@@ -1,0 +1,10 @@
+# Python side of `npm run scan` (JobSpy job-site scraping). Installed into .venv by `npm run setup:python`.
+# Pinned to the versions tested with scripts/jobspy_fetch.py on 2026-12-08.
+python-jobspy==1.5.0
+beautifulsoup4==4.15.0
+curl-cffi==0.17.0
+markdownify==1.2.4
+numpy==2.5.5
+pandas==3.1.2
+pydantic==2.14.4
+requests==2.34.2

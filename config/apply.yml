@@ -1,0 +1,26 @@
+# Applying: limits. Read on every apply command and by the dashboard runner.
+
+# Most applications sent per person per day, over all platforms together (the computer's local day).
+# Every press of a send control counts, also one whose result was unclear.
+daily_limit: 20
+
+# Optional limit per platform, inside the daily one. Job boards watch for bot-like accounts:
+# keep these low. Platform ids: src/apply/platforms/index.mjs.
+platforms:
+  naukri: { daily_limit: 10 }
+  indeed: { daily_limit: 8 }
+  indeed-apply: { daily_limit: 8 }
+  glassdoor: { daily_limit: 5 }
+  wellfound: { daily_limit: 8 }
+  internshala: { daily_limit: 8 }
+
+# The applier agent in the dashboard's queue (claude -p --agent job-applier). In chat, the job-apply skill
+# always starts one per job.
+#   dashboard: always      every job: the code fills, the agent checks each step and finishes what it can
+#              when-stuck  only when the code cannot reach or finish the form
+#              off         the code alone; anything not covered waits under "Needs you"
+agent:
+  dashboard: always
+  model: haiku
+  max_budget_usd: 0.5     # per job
+  timeout_s: 600

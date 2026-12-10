@@ -1,7 +1,7 @@
 // Run `node src/scan.mjs` from the dashboard, stream its output, keep a summary.
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { ROOT } from '../../src/lib/store.mjs';
+import { ROOT, activeProfile, useProfile } from '../../src/lib/store.mjs';
 import { F, readJson, writeJson, emit, log } from './state.mjs';
 
 let running = null;
@@ -15,6 +15,8 @@ const parseCounts = (line) => Object.fromEntries(
 export function runScan({ source = 'all', company = '', dryRun = false, why = false } = {}, onDone) {
   if (running) throw new Error('A scan is already running');
   const args = [path.join(ROOT, 'src/scan.mjs')];
+  if (activeProfile()) args.push('--profile', activeProfile());
+  const scanFile = F.scan; // the person selected when the scan started
   if (company) args.push('--company', company);
   else if (source && source !== 'all') args.push('--source', source);
   if (dryRun) args.push('--dry-run');
@@ -43,10 +45,11 @@ export function runScan({ source = 'all', company = '', dryRun = false, why = fa
       matchedBy: parseCounts(find(/^Matched by source: /)?.replace(/^Matched by source: /, '')),
       headline: find(/^Matched \d+, new \d+/) || '',
       region: find(/^Region: /) || '',
+      timeBySource: find(/^Time by source: /)?.replace(/^Time by source: /, '') || '',
       errors: out.filter((l) => /^\s+- /.test(l)).map((l) => l.trim().slice(2)).slice(0, 50),
       output: out.slice(-400),
     };
-    if (!dryRun || !readJson(F.scan, null)) writeJson(F.scan, summary);
+    if (!dryRun || !readJson(scanFile, null)) writeJson(scanFile, summary);
     running = null;
     log('scan', code === 0 ? `Scan finished: ${summary.headline || 'done'}` : `Scan failed (exit ${code}): ${out.slice(-3).join(' ')}`);
     emit('scan', { running: false });
@@ -72,7 +75,7 @@ export function startAutoScan(getSettings) {
     const day = now.toDateString();
     if (hm === s.at && lastDay !== day && !running) {
       lastDay = day;
-      try { runScan({ source: 'all' }); } catch {}
+      try { useProfile(getSettings().profile); runScan({ source: 'all' }); } catch {}
     }
   }, 30000).unref();
 }

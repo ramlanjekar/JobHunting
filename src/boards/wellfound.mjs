@@ -19,7 +19,7 @@ import { fetchText, sleep, BROWSER_UA } from '../lib/http.mjs';
 import { normWorkplace } from '../providers/index.mjs';
 
 const ORIGIN = 'https://wellfound.com';
-const PAGE_DELAY_MS = 1500;
+const DEFAULT_PAGE_DELAY_MS = 1500; // config/scan-settings.yml boards.wellfound.page_delay_ms
 
 /** Board URLs for every role x location, plus remote pages. */
 export function boardPaths(cfg = {}) {
@@ -90,7 +90,9 @@ export function parseBoard(data) {
   return { jobs, pageCount: results.pageCount || 1 };
 }
 
-export async function fetchJobs(cfg = {}) {
+/** track(unit, ms, jobs): called once per page read, for the scan's time-per-source report. */
+export async function fetchJobs(cfg = {}, track = () => {}) {
+  const PAGE_DELAY_MS = Number(cfg.page_delay_ms) || DEFAULT_PAGE_DELAY_MS;
   const paths = boardPaths(cfg);
   if (!paths.length) throw new Error('wellfound: set roles and/or locations in config/boards.yml');
   const maxPages = Math.min(Number(cfg.max_pages) || 3, 20);
@@ -99,8 +101,10 @@ export async function fetchJobs(cfg = {}) {
   for (const path of paths) {
     let pageCount = 1;
     for (let page = 1; page <= Math.min(pageCount, maxPages); page++) {
+      const t0 = Date.now();
       const html = await fetchText(`${ORIGIN}${path}${page > 1 ? `?page=${page}` : ''}`, { headers, gapMs: PAGE_DELAY_MS });
       const res = parseBoard(apolloData(html));
+      track('page', Date.now() - t0, res.jobs.length);
       pageCount = res.pageCount;
       jobs.push(...res.jobs);
       await sleep(PAGE_DELAY_MS);

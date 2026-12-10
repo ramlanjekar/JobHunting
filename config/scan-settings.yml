@@ -1,0 +1,25 @@
+# Shared technical limits for every scan (all profiles). Nobody needs to change these to search
+# differently: what a person searches for is in profiles/<name>/search/*.yml.
+# Each value below was measured on 2026-12-07 (see the notes / README "What each source can do").
+
+# Every web request (company boards, Wellfound, Internshala, Hacker News, job descriptions).
+http:
+  retries: 2          # extra tries after "too many requests" (429), a server error or a timeout; waits 1s, 2s, 4s
+  gap_ms: 250         # at least this long between two requests to the same website
+  timeout_ms: 20000   # give up on one request after this long
+
+# Company job boards (Greenhouse, Lever, Ashby, Workable, Workday).
+ats:
+  concurrency: 6      # companies read at the same time. 3, 6, 12 and 24 all gave 0 errors; more was not faster.
+
+# Job boards: pages read per search, and the pause between two pages.
+boards:
+  internshala:
+    max_pages: 10       # the searches need 1-4 pages; 20 pages in a row were never blocked
+    page_delay_ms: 1000 # Internshala's robots.txt asks for 1 second between requests
+  wellfound:
+    max_pages: 12       # searches had 4-11 pages
+    page_delay_ms: 1500 # 0.3s was not blocked either; 1.5s is polite
+
+# Rough conversion rates to INR for the salary rules (update occasionally).
+fx_to_inr: { USD: 88, EUR: 100, GBP: 117, CAD: 63, AUD: 58, SGD: 68, CHF: 110, INR: 1 }

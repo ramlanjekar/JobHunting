@@ -14,7 +14,8 @@ const RPILL = (r) => `<span class="pill ${r === 'india' ? 'india' : 'world'}">${
 let D = null;
 const S = {
   view: 'overview', region: 'india', list: 'basic', picked: new Set(), q: '', wp: '', src: '', sort: 'fit', newOnly: false,
-  cols: (() => { try { return JSON.parse(localStorage.getItem('jh.cols')) || null; } catch { return null; } })() || { location: 1, mode: 1, salary: 1, fit: 1, posted: 1, found: 0, source: 1, status: 1 },
+  // Score and Reasoning are on unless switched off (columns saved before Reasoning existed get it too).
+  cols: { location: 1, mode: 1, salary: 1, fit: 1, reason: 1, posted: 1, found: 0, source: 1, status: 1, ...(() => { try { return JSON.parse(localStorage.getItem('jh.cols')) || {}; } catch { return {}; } })() },
   appsView: 'board', appsRegion: '', actFilter: '', funnel: '', busy: {}, scanLines: null,
   draftLists: null, draftSearch: null, listsDirty: false, searchDirty: false, preview: null,
   scanOpts: { source: 'all', company: '', dryRun: false, why: false }, editCand: null, editAns: null, cvOutput: null,
@@ -48,6 +49,12 @@ const reload = () => { clearTimeout(loadT); loadT = setTimeout(() => load().catc
 function connectEvents() {
   const es = new EventSource('/api/events');
   ['changed', 'queue', 'activity', 'scan'].forEach((t) => es.addEventListener(t, reload));
+  es.addEventListener('score', (e) => {
+    if (!D) return;
+    D.scoring = JSON.parse(e.data);
+    if (S.view === 'jobs') renderScoring(rowsFor());
+    if (D.scoring.phase === 'scoring') reload(); // new scores show as each batch lands
+  });
   es.addEventListener('scanline', (e) => {
     const { line } = JSON.parse(e.data);
     if (!S.scanLines) S.scanLines = [];
@@ -73,21 +80,24 @@ const APPLIED = ['Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hi
 const RESPONDED = ['Responded', 'Assessment', 'Interview', 'Offer', 'Hired'];
 const BOARD = [['Applied', 'var(--world)'], ['Responded', '#6C8F3A'], ['Assessment', 'var(--warn)'], ['Interview', 'var(--ok)'], ['Offer', 'var(--accent)'], ['Hired', 'var(--ink)']];
 const selectable = (j) => j.view === 'new' || j.view === 'evaluated';
-// Soft filters: checked automatically by the apply runner (Claude CLI) before filling; recorded in applications.tsv.
-const SOFT = { pass: ['ok', 'soft ✓'], fail: ['softf', 'soft ✕'], unclear: ['warn', 'soft ?'] };
-const softBadge = (check, reason) => (SOFT[check] ? `<span class="pill ${SOFT[check][0]}" title="${esc(`Soft check ${check}${reason ? `: ${reason}` : ''}`)}">${SOFT[check][1]}</span>` : '');
-const softOfJob = (jobId) => D.jobs.find((x) => x.id === jobId)?.app || null;
 const waitingOn = (i) => i.state === 'needs';
 function jobPill(j) {
   if (j.view === 'skipped') return ['bad', 'skipped'];
-  if (j.view === 'softfailed') return ['softf', 'soft filter failed'];
-  if (j.view === 'queued') return [j.queueState === 'needs' ? 'hot' : 'warn', { queued: 'in queue', softchecking: 'soft checking', filling: 'filling', needs: 'needs you' }[j.queueState] || 'in queue'];
+  if (j.view === 'queued') return [j.queueState === 'needs' ? 'hot' : 'warn', { queued: 'in queue', filling: 'filling', needs: 'needs you' }[j.queueState] || 'in queue'];
   if (j.view === 'applied') return ['ok', j.app.status.toLowerCase()];
   if (j.view === 'evaluated') return ['line', 'evaluated'];
   return ['line', 'new'];
 }
-const fitColor = (v) => (v >= 80 ? 'var(--ok)' : v >= 70 ? '#6C8F3A' : v >= 60 ? 'var(--warn)' : '#B0A78F');
-const ring = (v) => (v == null ? '<span class="mono muted" title="Not scored yet">—</span>' : `<div class="fit"><span class="ring" data-v="${v}" style="--v:${v};--c:${fitColor(v)}"></span></div>`);
+// Fit score 0-100 from "Apply soft filtering" (src/lib/fit.mjs): three dimensions judged by Claude, combined in code.
+const fitColor = (v) => (v >= 75 ? 'var(--ok)' : v >= 60 ? '#6C8F3A' : v >= 45 ? 'var(--warn)' : '#B0A78F');
+const fitTip = (i) => (!i ? '' : [
+  i.band ? `${i.band} fit` : '',
+  i.dims ? `Technical ${i.dims.technical} · Experience ${i.dims.experience} · Discrepancy ${i.dims.discrepancy} (100 = none)` : '',
+  i.discrepancies?.length ? `Discrepancies: ${i.discrepancies.join('; ')}` : '',
+  i.missing && i.missing !== 'none' ? `Missing: ${i.missing}` : '',
+  i.reason || '',
+].filter(Boolean).join('\n'));
+const ring = (v, info) => (v == null ? '<span class="mono muted" title="Not scored yet: Apply soft filtering">—</span>' : `<span class="score" style="--c:${fitColor(v)}" title="${esc(fitTip(info))}">${v}<i>/100</i></span>`);
 const salCell = (j) => (j.salary ? `<b>${esc(j.salary)}</b><span>${j.salary_lpa ? '≈ ' + j.salary_lpa + ' LPA' : ''}</span>` : '<span>not posted</span>');
 
 function exprHtml(g, top = true) {
@@ -217,7 +227,7 @@ VIEWS.overview = () => {
       </div>
       <div class="stack">
         <div class="card"><div class="card-h"><h3>Needs you</h3><span class="pill ${needs.length ? 'hot' : 'line'}">${needs.length}</span></div><div class="card-b">
-          ${needs.map((i) => `<div class="need"><div class="ico">${i.needs?.kind === 'soft' ? '§' : { question: '?', captcha: '◎', login: '⎆', unconfirmed: '✓?', errors: '!' }[i.needs?.kind] || '!'}</div><div><div class="t">${esc(i.company)} · ${esc(i.title)}</div><div class="s">${esc(i.needs?.message || '')}</div></div><button class="btn sm" data-view-link="queue">Open</button></div>`).join('') || '<span class="muted">Nothing is waiting on you.</span>'}
+          ${needs.map((i) => `<div class="need"><div class="ico">${{ question: '?', captcha: '◎', login: '⎆', unconfirmed: '✓?', errors: '!', review: '◐' }[i.needs?.kind] || '!'}</div><div><div class="t">${esc(i.company)} · ${esc(i.title)}</div><div class="s">${esc(i.needs?.message || '')}</div></div><button class="btn sm" data-view-link="queue">Open</button></div>`).join('') || '<span class="muted">Nothing is waiting on you.</span>'}
         </div></div>
         <div class="card"><div class="card-h"><h3>Coming up</h3></div><div class="card-b">
           ${upcoming.slice(0, 5).map((a) => { const d = new Date(a.next_date + 'T00:00:00'); return `<div class="upc"><div class="date"><span>${MON[d.getMonth()].toUpperCase()}</span><b>${d.getDate()}</b></div><div><b>${esc(a.company)}</b> · ${esc(a.next || a.status)}<div class="muted" style="font-size:12.5px">${esc(a.role)} · ${esc(a.status)}</div></div></div>`; }).join('') || '<span class="muted">No dates yet. Open an application card and add its next step (an interview, a deadline).</span>'}
@@ -234,7 +244,7 @@ function feedRows(list) {
 }
 
 // ================= JOBS =================
-const COLS = [['location', 'Location'], ['mode', 'Mode'], ['salary', 'Salary'], ['fit', 'Fit'], ['posted', 'Posted'], ['found', 'Found'], ['source', 'Source'], ['status', 'Status']];
+const COLS = [['location', 'Location'], ['mode', 'Mode'], ['salary', 'Salary'], ['fit', 'Score'], ['reason', 'Reasoning'], ['posted', 'Posted'], ['found', 'Found'], ['source', 'Source'], ['status', 'Status']];
 function rowsFor() {
   const q = S.q.toLowerCase();
   const lf = latestFound(S.region);
@@ -257,7 +267,7 @@ VIEWS.jobs = () => {
   const r = S.region, L = D.lists[r];
   const all = regionJobs(r);
   $('#jt').textContent = r === 'india' ? 'India jobs' : 'Rest of world';
-  $('#js').textContent = r === 'india' ? 'data/pipeline-india.tsv: jobs in India, plus remote roles open to India.' : 'data/pipeline-us.tsv: everything outside India.';
+  $('#js').textContent = r === 'india' ? `data/profiles/${D.profile}/pipeline-india.tsv: jobs in India, plus remote roles open to India.` : `data/profiles/${D.profile}/pipeline-world.tsv: everything outside India.`;
   $('#jk').innerHTML = `${RPILL(r)} ${all.length} found · last added ${fmtDay(latestFound(r))}`;
   $('#ruleBasic').innerHTML = exprHtml(L.basic);
   $('#ruleAdv').innerHTML = exprHtml(L.advanced);
@@ -278,9 +288,10 @@ VIEWS.jobs = () => {
   $('#applyAllBtn').innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 8h10M9 4l4 4-4 4"/></svg> Apply to all ${newRows.length} new in this list`;
   $('#applyAllBtn').disabled = !newRows.length;
   $('#exportBtn').disabled = !rows.length;
+  renderScoring(rows);
 
   if (S.list === 'adv' && !advDefined(r)) {
-    $('#jobsWrap').innerHTML = `<div class="empty"><b>Advanced rules not defined yet</b>Define them on the Filters page (for example fit ≥ 70, salary ≥ 25 LPA, posted within 30 days).<br><button class="btn" data-view-link="filters">Define advanced rules</button></div>`;
+    $('#jobsWrap').innerHTML = `<div class="empty"><b>Advanced rules not defined yet</b>Define them on the Filters page (for example fit ≥ 7, salary ≥ 25 LPA, posted within 30 days).<br><button class="btn" data-view-link="filters">Define advanced rules</button></div>`;
     $('#countline').textContent = '';
     return syncBulk();
   }
@@ -293,27 +304,56 @@ VIEWS.jobs = () => {
   const allPicked = newRows.length && newRows.every((j) => S.picked.has(j.id));
   $('#jobsWrap').innerHTML = `<table class="jobs"><thead><tr>
     <th class="chk"><input type="checkbox" class="cb" id="all" ${allPicked ? 'checked' : ''} ${newRows.length ? '' : 'disabled'}></th><th>Company</th><th>Role</th>
-    ${c.location ? '<th>Location</th>' : ''}${c.mode ? '<th>Mode</th>' : ''}${c.salary ? '<th>Salary</th>' : ''}${c.fit ? '<th>Fit</th>' : ''}${c.posted ? '<th>Posted</th>' : ''}${c.found ? '<th>Found</th>' : ''}${c.source ? '<th>Source</th>' : ''}${c.status ? '<th>Status</th>' : ''}<th></th>
+    ${c.location ? '<th>Location</th>' : ''}${c.mode ? '<th>Mode</th>' : ''}${c.salary ? '<th>Salary</th>' : ''}${c.fit ? '<th>Score</th>' : ''}${c.reason ? '<th>Reasoning</th>' : ''}${c.posted ? '<th>Posted</th>' : ''}${c.found ? '<th>Found</th>' : ''}${c.source ? '<th>Source</th>' : ''}${c.status ? '<th>Status</th>' : ''}<th></th>
     </tr></thead><tbody>${rows.map((j) => {
       const [pc, pt] = jobPill(j);
       return `<tr data-id="${j.id}" class="${S.picked.has(j.id) ? 'picked' : ''}">
       <td class="chk"><input type="checkbox" class="cb pick" ${S.picked.has(j.id) ? 'checked' : ''} ${selectable(j) ? '' : 'disabled title="Already in the queue, applied or skipped"'}></td>
       <td><a class="co" href="${esc(j.url)}" target="_blank" rel="noopener" title="Open the posting">${esc(j.company)}${ext}</a></td>
-      <td><button class="ttl" data-job="${j.id}">${esc(j.title)}</button>${j.fitInfo?.why ? `<div class="why">${esc(j.fitInfo.why)}</div>` : ''}${j.note ? `<div class="why">✎ ${esc(j.note)}</div>` : ''}</td>
+      <td><button class="ttl" data-job="${j.id}">${esc(j.title)}</button>${j.note ? `<div class="why">✎ ${esc(j.note)}</div>` : ''}</td>
       ${c.location ? `<td class="loc">${esc(j.location)}</td>` : ''}
       ${c.mode ? `<td><span class="pill line">${esc(j.workplace)}</span></td>` : ''}
       ${c.salary ? `<td class="sal">${salCell(j)}</td>` : ''}
-      ${c.fit ? `<td>${ring(j.fit)}</td>` : ''}
+      ${c.fit ? `<td>${ring(j.fit, j.fitInfo)}</td>` : ''}
+      ${c.reason ? `<td class="reasoncell">${j.fitInfo?.reason ? esc(j.fitInfo.reason) : '<span class="muted">not scored yet</span>'}</td>` : ''}
       ${c.posted ? `<td class="mono">${fmtDay(j.posted)}</td>` : ''}
       ${c.found ? `<td class="mono">${fmtDay(j.found)}</td>` : ''}
       ${c.source ? `<td class="mono muted">${esc(j.source)}</td>` : ''}
-      ${c.status ? `<td><span class="pill ${pc}">${esc(pt)}</span> ${j.view === 'softfailed' ? '' : softBadge(j.app?.soft_check, j.app?.soft_reason)}</td>` : ''}
+      ${c.status ? `<td><span class="pill ${pc}">${esc(pt)}</span></td>` : ''}
       <td><div class="rowacts">${selectable(j) ? `<button class="iconbtn" title="Apply & submit" data-row="apply">→</button>` : ''}${j.view === 'skipped' ? `<button class="iconbtn" title="Restore" data-row="unskip">↺</button>` : j.view === 'new' || j.view === 'evaluated' ? `<button class="iconbtn" title="Skip" data-row="skip">✕</button>` : ''}</div></td>
     </tr>`;
     }).join('')}</tbody></table>`;
   $('#countline').textContent = `${plural(rows.length, 'job')} · sorted by ${$('#sortSel').selectedOptions[0].text.replace('Sort: ', '').toLowerCase()}`;
   syncBulk();
 };
+
+// ---------- "Apply soft filtering": fit scores for the jobs this panel shows ----------
+const unscored = (j) => j.fit == null || !!j.fitInfo?.stale;
+function renderScoring(rows) {
+  const sc = D.scoring || {};
+  const here = sc.running && sc.region === S.region;
+  const todo = rows.filter(unscored).length;
+  const b = $('#scoreBtn');
+  b.innerHTML = here ? '<span class="spin"></span> Scoring…' : `<span style="color:var(--accent)">✳</span> Apply soft filtering${todo ? ` · ${todo}` : ''}`;
+  b.disabled = !!sc.running || !todo;
+  b.title = sc.running && !here ? 'Scoring is running on the other panel' : todo ? `Claude (${sc.model || 'haiku'}) scores the ${todo} job${todo === 1 ? '' : 's'} shown below that have no score yet, 0-100 against your CV` : 'Every job shown already has a score';
+  const p = $('#scoreProg');
+  if (here) {
+    const pct = sc.total ? Math.round((sc.done / sc.total) * 100) : 0;
+    const what = sc.phase === 'stopping' ? `Stopping… ${sc.scored} scored so far` : sc.phase === 'naukri' ? `Opening Naukri pages for descriptions ${sc.done}/${sc.total}` : sc.phase === 'descriptions' ? `Reading job descriptions ${sc.done}/${sc.total}` : `Scoring with ${esc(sc.model)} ${sc.done}/${sc.total} · ${sc.scored} scored${sc.failed ? ` · ${sc.failed} failed` : ''}`;
+    p.innerHTML = `<div class="bar"><i style="width:${pct}%"></i></div><span>${what}${sc.noJd ? ` · ${sc.noJd} without a description` : ''}</span>${sc.phase === 'stopping' ? '' : '<button class="btn sm ghost" id="scoreStop">Stop</button>'}`;
+    p.classList.add('on');
+  } else if (sc.last && sc.last.region === S.region && Date.now() - Date.parse(sc.last.at) < 10 * 60000) {
+    p.innerHTML = `<span>${esc(sc.last.message)}</span>`;
+    p.classList.add('on');
+  } else p.classList.remove('on');
+}
+async function startScoring() {
+  const rows = rowsFor().filter(unscored);
+  if (!rows.length) return toast('Every job shown already has a score');
+  const r = await act('/api/score/run', { region: S.region, ids: rows.map((j) => j.id) });
+  if (r?.started) { S.sort = 'fit'; toast(`Scoring ${plural(r.count, 'job')}: results appear as each batch finishes`); } else if (r?.message) toast(r.message);
+}
 
 function syncBulk() {
   // drop picks that are no longer selectable (applied meanwhile)
@@ -326,9 +366,9 @@ function syncBulk() {
 
 function exportCsv() {
   const rows = rowsFor();
-  const cols = ['id', 'region', 'company', 'title', 'location', 'workplace', 'salary', 'lpa', 'fit', 'posted', 'found', 'source', 'view', 'url'];
+  const cols = ['id', 'region', 'company', 'title', 'location', 'workplace', 'salary', 'lpa', 'fit', 'reason', 'posted', 'found', 'source', 'view', 'url'];
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => q(r[c])).join(','))].join('\n');
+  const csv = [cols.map((c) => (c === 'fit' ? 'score' : c)).join(','), ...rows.map((r) => cols.map((c) => q(c === 'reason' ? r.fitInfo?.reason : r[c])).join(','))].join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
   a.download = `jobs-${S.region}-${S.list}-${D.today}.csv`;
@@ -351,9 +391,12 @@ function renderDrawer(id) {
     </header>
     <div class="body">
       <dl class="kv"><dt>Location</dt><dd>${esc(j.location)}</dd><dt>Mode</dt><dd>${esc(j.workplace)}</dd><dt>Salary</dt><dd>${esc(j.salary || 'not posted')}${j.salary_lpa ? ` <span class="muted mono">≈ ${j.salary_lpa} LPA</span>` : ''}</dd><dt>Posted</dt><dd>${fmtDay(j.posted)}${j.posted_days != null ? ` <span class="muted">(${j.posted_days}d ago)</span>` : ''}</dd><dt>Found</dt><dd>${fmtDay(j.found)}</dd><dt>Source</dt><dd class="mono">${esc(j.source)}</dd><dt>Lists</dt><dd>${j.inBasic ? '<span class="pill ok">basic</span> ' : '<span class="pill line">not in basic</span> '}${j.inAdvanced ? '<span class="pill ok">advanced</span>' : ''}</dd><dt>Status</dt><dd><span class="pill ${pc}">${esc(pt)}</span></dd>
-        <dt>Soft check</dt><dd>${j.app?.soft_check ? `${softBadge(j.app.soft_check, j.app.soft_reason)} ${esc(j.app.soft_reason)}` : '<span class="muted">not checked yet (Claude checks it when you apply)</span>'}</dd></dl>
-      <div><div class="kicker">Fit read ${f ? `<span class="pill ${f.fit >= 70 ? 'ok' : 'warn'}">fit ${f.fit}</span>` : ''}</div>
-        ${f ? `<div class="fitbox"><div><h5 style="color:var(--ok)">Matches your CV</h5><ul>${(f.matches || []).map((m) => `<li>${esc(m)}</li>`).join('')}</ul></div><div><h5 style="color:var(--accent)">Gaps / risks</h5><ul>${(f.gaps || []).map((m) => `<li>${esc(m)}</li>`).join('')}</ul></div></div>` : '<div class="note">Not scored yet. Claude scores jobs against your CV once Claude is connected.</div>'}</div>
+</dl>
+      <div><div class="kicker">Fit ${f?.dims ? `<span class="pill ${f.score >= 60 ? 'ok' : f.score >= 45 ? 'warn' : 'bad'}">${f.score}/100 · ${esc(f.band || '')}</span> <span class="mono muted">${esc(f.model || '')}${f.jd ? '' : ' · no description'}</span>` : ''}</div>
+        ${f?.dims ? `<div class="chips" style="margin-top:6px"><span class="chip">Technical ${f.dims.technical}</span><span class="chip">Experience ${f.dims.experience}</span><span class="chip ${f.dims.discrepancy < 60 ? 'neg' : ''}">Discrepancy ${f.dims.discrepancy} <span class="muted">(100 = none)</span></span></div>
+        <div class="note" style="margin-top:6px">${esc(f.reason)}</div>
+        ${f.discrepancies?.length ? `<ul class="note" style="margin:6px 0 0;padding-left:18px">${f.discrepancies.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
+        ${f.matched || f.missing || f.similar ? `<div class="note muted" style="margin-top:6px">${f.matched ? `Has: ${esc(f.matched)}. ` : ''}${f.missing && f.missing !== 'none' ? `Missing: ${esc(f.missing)}. ` : ''}${f.similar && f.similar !== 'none' ? `Similar work: ${esc(f.similar)}.` : ''}</div>` : ''}` : '<div class="note">Not scored yet. Press <b>Apply soft filtering</b> on the list to score the jobs it shows.</div>'}
       <div><div class="kicker">What applying will use</div><div class="chips">
         <span class="chip ${P?.resume ? '' : 'neg'}">Résumé ${P?.resume ? '✓ ' + esc(P.resume.file) : 'missing'}</span>
         <span class="chip">${plural(P?.answers.length || 0, 'saved answer')}</span>
@@ -400,9 +443,8 @@ function confirmApply(jobs) {
     title: `Submit ${plural(jobs.length, 'application')}?`,
     body: `<div>The dashboard opens each posting in the browser window, fills the form from your profile and saved answers, uploads your résumé and <b>submits it</b>. Your click here is the yes for exactly these jobs.</div>
       ${other ? `<div class="note" style="color:var(--bad)">The apply window is open for profile ${esc(D.window.profile)}. Close it first (Apply queue → Close window), or these jobs will fail.</div>` : ''}
-      <div class="mlist">${jobs.map((j) => `<div>${RPILL(j.region)}<b>${esc(j.company)}</b>${esc(j.title)} ${softBadge(j.app?.soft_check, j.app?.soft_reason)}<span class="mono">#${j.id}</span></div>`).join('')}</div>
-      ${(() => { const n = jobs.filter((j) => !j.app?.soft_check).length; return n ? `<div class="note"><span>${plural(n, 'job')} not soft-checked yet: the queue checks ${n > 1 ? 'each one' : 'it'} against your soft filters first, one at a time. A fail is never applied.</span></div>` : ''; })()}
-      <div><div class="kicker" style="margin-bottom:8px">It stops that job and asks you when</div><div class="stops"><div><b>?</b>A required question has no saved answer</div><div><b>◎</b>A captcha or bot check appears</div><div><b>⎆</b>The site wants a login or account</div><div><b>!</b>The result is unclear or the page shows errors</div><div><b>§</b>The soft check comes back unclear or could not run (a failed one is never applied)</div></div></div>`,
+      <div class="mlist">${jobs.map((j) => `<div>${RPILL(j.region)}<b>${esc(j.company)}</b>${esc(j.title)} ${j.fit != null ? `<span class="pill line">fit ${j.fit}/100</span>` : ''}<span class="mono">#${j.id}</span></div>`).join('')}</div>
+      <div><div class="kicker" style="margin-bottom:8px">It stops that job and asks you when</div><div class="stops"><div><b>?</b>A required question has no saved answer</div><div><b>◎</b>A captcha or bot check appears</div><div><b>⎆</b>The site wants a login or account</div><div><b>!</b>The result is unclear or the page shows errors</div></div></div>`,
     actions: [{ label: 'Cancel' }, { label: `Fill &amp; submit ${jobs.length}`, cls: 'hot', onClick: async () => { const r = await act('/api/queue/add', { ids: jobs.map((j) => j.id), confirm: true }); if (r) { S.picked.clear(); show('queue'); } } }],
   });
 }
@@ -411,58 +453,51 @@ function confirmApply(jobs) {
 VIEWS.queue = () => {
   const items = myQueue();
   const by = (s) => items.filter((i) => i.state === s);
-  const done = by('submitted').length + by('failed').length + by('softfailed').length;
+  const done = by('submitted').length + by('failed').length;
   const total = items.length;
   const unconf = by('queued').filter((i) => !i.confirmed);
   const seg = (n, c) => (total ? `<i style="width:${(n / total) * 100}%;background:${c}"></i>` : '');
-  const working = [...by('softchecking'), ...by('filling')];
+  const working = by('filling');
   const status = D.queue.paused ? 'paused' : working.length ? 'running' : by('queued').some((i) => i.confirmed) ? 'starting' : 'idle';
   const lane = (title, list, opts = {}) => `<div class="lane ${opts.attn && list.length ? 'attn' : ''}"><div class="lane-h" style="${opts.color ? `color:${opts.color}` : ''}">${opts.spin && list.length ? '<span class="spin"></span>' : ''}${title}<span class="n">${list.length}</span></div>${opts.top || ''}${list.map(qCard).join('') || `<div class="note" style="padding:8px 4px">${opts.empty || '—'}</div>`}</div>`;
   $('#v-queue').innerHTML = `
     <div class="ph"><div>
       <div class="kicker">profile ${esc(D.profile || '—')} · queue ${status}${D.window.profile ? ` · window open for ${esc(D.window.profile)}` : ''}</div>
       <h1>Apply queue</h1>
-      <div class="sub">Each confirmed job is opened in the browser window, filled from your profile and saved answers, and submitted. When something isn’t covered (a required question with no saved answer, a captcha, a login, an unclear result) that job waits under <b>Needs you</b> and the queue moves on. Before filling, each job is soft-checked automatically against your soft filters, one at a time: a pass goes ahead, a fail is never applied, and an unclear result (or a check that could not run) waits under <b>Needs you</b> for Apply anyway or Skip.</div></div>
+      <div class="sub">Each confirmed job is opened in the browser window, filled from your profile and saved answers, and submitted. When something isn’t covered (a required question with no saved answer, a captcha, a login, an unclear result) that job waits under <b>Needs you</b> and the queue moves on.</div></div>
       <div class="acts"><button class="btn" data-qa="show-window" ${D.window.profile ? '' : 'disabled'}>Show browser window</button><button class="btn" data-qa="pause">${D.queue.paused ? 'Resume' : 'Pause'}</button><button class="btn" data-qa="clear" ${done ? '' : 'disabled'}>Clear finished</button><button class="btn" data-qa="close-window" style="color:var(--bad)" ${D.window.profile ? '' : 'disabled'}>Close window</button></div>
     </div>
     ${total ? `<div class="card runbar"><div><div class="big">${done} / ${total}</div><div class="mono muted">finished</div></div>
-      <div class="prog">${seg(by('submitted').length, 'var(--ok)')}${seg(working.length, 'var(--ink)')}${seg(by('needs').length, 'var(--accent)')}${seg(by('failed').length + by('softfailed').length, 'var(--bad)')}</div>
-      <div class="legend" style="margin:0"><span><i class="dot" style="background:var(--ok)"></i>${by('submitted').length} submitted</span>${by('softchecking').length ? `<span><i class="dot" style="background:var(--soft)"></i>${by('softchecking').length} soft checking</span>` : ''}<span><i class="dot" style="background:var(--ink)"></i>${by('filling').length} filling</span><span><i class="dot" style="background:var(--accent)"></i>${by('needs').length} need you</span><span><i class="dot" style="background:var(--bad)"></i>${by('failed').length + by('softfailed').length} failed</span><span><i class="dot" style="background:var(--rule)"></i>${by('queued').length} queued</span></div></div>` : ''}
+      <div class="prog">${seg(by('submitted').length, 'var(--ok)')}${seg(working.length, 'var(--ink)')}${seg(by('needs').length, 'var(--accent)')}${seg(by('failed').length, 'var(--bad)')}</div>
+      <div class="legend" style="margin:0"><span><i class="dot" style="background:var(--ok)"></i>${by('submitted').length} submitted</span><span><i class="dot" style="background:var(--ink)"></i>${by('filling').length} filling</span><span><i class="dot" style="background:var(--accent)"></i>${by('needs').length} need you</span><span><i class="dot" style="background:var(--bad)"></i>${by('failed').length} failed</span><span><i class="dot" style="background:var(--rule)"></i>${by('queued').length} queued</span></div></div>` : ''}
     ${total ? `<div class="lanes">
       ${lane('Queued', by('queued'), { top: unconf.length ? `<button class="btn sm hot" data-qa="confirm-all">Apply &amp; submit ${unconf.length} not confirmed</button>` : '', empty: 'Nothing waiting' })}
-      ${lane('Checking &amp; filling', working, { spin: true, empty: 'Idle' })}
+      ${lane('Filling', working, { spin: true, empty: 'Idle' })}
       ${lane('Needs you', by('needs'), { attn: true, color: 'var(--accent)', empty: 'Nothing needs you' })}
       ${lane('Submitted', by('submitted'), { color: 'var(--ok)' })}
-      ${lane('Failed', [...by('failed'), ...by('softfailed')], { color: 'var(--bad)' })}
+      ${lane('Failed', by('failed'), { color: 'var(--bad)' })}
     </div>` : `<div class="empty"><b>The queue is empty</b>Select jobs in the India or Rest of world list and press Apply &amp; submit.<br><button class="btn" data-view-link="jobs" data-region="india">Open India list</button></div>`}`;
 };
 
 function qCard(i) {
   const busy = S.busy[i.qid];
   const B = (a, label, cls = '') => `<button class="btn sm ${cls}" data-q="${a}" data-qid="${i.qid}" ${busy ? 'disabled' : ''}>${busy === a ? '<span class="spin"></span> ' : ''}${label}</button>`;
-  const sa = softOfJob(i.jobId);
-  const head = `<div class="h"><a class="co" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.company)}</a>${RPILL(i.region)}${softBadge(sa?.soft_check, sa?.soft_reason)}${i.state === 'submitted' ? '<span class="pill ok" style="margin-left:auto">✓</span>' : ''}</div><div class="role">${esc(i.title)}</div>`;
+  const head = `<div class="h"><a class="co" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.company)}</a>${RPILL(i.region)}${i.state === 'submitted' ? '<span class="pill ok" style="margin-left:auto">✓</span>' : ''}</div><div class="role">${esc(i.title)}</div>`;
   let body = '';
   if (i.state === 'queued') {
     body = `<div class="meta">${esc(i.source)} · #${i.jobId}</div>${i.confirmed ? '<div class="meta">confirmed · waiting</div>' : `<span class="pill warn" style="align-self:flex-start">not confirmed</span><div class="act">${B('confirm', 'Apply &amp; submit', 'hot')}${B('remove', 'Remove', 'ghost')}</div>`}`;
-  } else if (i.state === 'softchecking') {
-    body = `<div class="meta softing"><span class="spin"></span> Soft checking… <span class="muted">reading the posting against your soft filters</span></div>`;
   } else if (i.state === 'filling') {
     body = `<div class="meta"><span class="spin"></span> ${esc(i.step || 'working')}</div>`;
-  } else if (i.state === 'needs' && i.needs?.kind === 'soft') {
-    const err = i.needs.soft === 'error';
-    body = `<div class="askbox"><span class="mono muted" style="font-size:11px">${err ? 'SOFT CHECK DID NOT RUN' : 'SOFT CHECK UNCLEAR'}</span><span>${esc(i.needs.message || '')}</span><div class="act">${B('soft-ok', 'Apply anyway', 'hot')}${B('soft-recheck', 'Re-check')}${B('skip', 'Skip', 'ghost')}</div></div>`;
   } else if (i.state === 'needs') {
     const n = i.needs || {};
     const qs = n.kind === 'question' ? (n.questions || []).map((q, k) => qInput(i, q, k)).join('') : '';
     const acts = n.kind === 'question' ? B('answer', 'Answer &amp; continue', 'primary') + B('show', 'Show window') + B('skip', 'Skip job', 'ghost')
+      : n.kind === 'review' ? B('review-ok', 'Submit now', 'primary') + B('went-through', 'It went through') + B('show', 'Show window') + B('skip', 'Skip', 'ghost')
       : n.kind === 'unconfirmed' ? B('went-through', 'It went through', 'primary') + B('show', 'Show window') + B('continue', 'Submit again') + B('skip', 'Skip', 'ghost')
       : n.retry ? B('retry', 'Retry', 'primary') + B('skip', 'Skip', 'ghost')
       : B('continue', 'Continue', 'primary') + B('show', 'Show window') + B('skip', 'Skip', 'ghost');
-    body = `<div class="askbox"><span class="mono muted" style="font-size:11px">${esc({ question: 'questions not in your answers', captcha: 'captcha', login: 'sign-in needed', unconfirmed: 'not confirmed', errors: 'errors on page', check: 'look at the window' }[n.kind] || n.kind || '').toUpperCase()}</span>
+    body = `<div class="askbox"><span class="mono muted" style="font-size:11px">${esc({ question: 'questions not in your answers', captcha: 'captcha', login: 'sign-in needed', unconfirmed: 'not confirmed', errors: 'errors on page', check: 'look at the window', review: 'draft site script: review first' }[n.kind] || n.kind || '').toUpperCase()}</span>
       <span>${esc(n.message || '')}</span>${qs}${n.shot ? `<a class="note" href="/api/file?p=${encodeURIComponent(n.shot.split('/data/')[1] || '')}" target="_blank">screenshot ↗</a>` : ''}<div class="act">${acts}</div></div>`;
-  } else if (i.state === 'softfailed') {
-    body = `<div class="meta" style="color:var(--bad)">${esc(i.error || 'Soft filter failed')}</div><div class="act">${B('soft-recheck', 'Re-check')}${B('remove', 'Remove', 'ghost')}</div>`;
   } else if (i.state === 'submitted') {
     body = `<div class="meta">${fmtDay(i.submittedAt)} ${i.submittedAt ? hm(i.submittedAt) : ''} · tracked as Applied</div>
       <div class="act">${i.shot ? `<a class="btn sm ghost" href="/api/file?p=${encodeURIComponent(i.shot.split('/data/')[1] || '')}" target="_blank">Screenshot</a>` : ''}</div>
@@ -498,9 +533,9 @@ async function queueAction(qid, a) {
     }).filter((x) => x.value.trim());
     if (!body.answers.length) return toast('Fill in at least one answer', true);
   }
-  if (a === 'soft-ok') {
+  if (a === 'review-ok') {
     const i = D.queue.items.find((x) => x.qid === qid);
-    if (!confirm(`Apply to ${i.company} · ${i.title} even though the soft check ${i.needs?.soft === 'error' ? 'did not run' : 'is unclear'}?\n\n${i.needs?.message || ''}`)) return;
+    if (!confirm(`Submit ${i.company} · ${i.title} now?\n\nLook at the form in the browser window first: this site's script is still a draft.`)) return;
   }
   if (a === 'continue' && D.queue.items.find((x) => x.qid === qid)?.needs?.kind === 'unconfirmed' && !confirm('Submit this application again? Only do this if the window shows it was NOT sent.')) return;
   S.busy[qid] = a;
@@ -524,12 +559,11 @@ VIEWS.apps = () => {
     const soon = a.next_date && a.next_date >= D.today && daysAgo(a.next_date) >= -7;
     return `<div class="ac" draggable="true" data-app="${a.id}" style="--c:${col}"><div class="h">${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.company)}</a>` : `<b>${esc(a.company)}</b>`}${RPILL(a.region)}</div><div class="role">${esc(a.role)}</div>
       ${a.next ? `<div class="next ${soon ? 'hot' : ''}">${esc(a.next)}${a.next_date ? ` · ${fmtDay(a.next_date)}` : ''}</div>` : ''}
-      ${a.soft_check ? `<div class="softline">${softBadge(a.soft_check, a.soft_reason)} ${esc(a.soft_reason)}</div>` : ''}
       <div class="meta"><span>applied ${fmtDay(a.date)}</span><span>${daysAgo(a.updated || a.date)}d</span></div></div>`;
   };
   const list = (title, st, pill) => {
     const xs = apps.filter((a) => a.status === st);
-    return `<div class="card"><div class="card-h"><h3>${title}</h3><span class="pill ${pill}">${xs.length}</span></div>${xs.map((a) => `<div class="row" data-app="${a.id}" style="cursor:pointer"><b>${esc(a.company)}</b><span class="rr">${esc(a.role)}${a.soft_check ? `<span class="softline">${softBadge(a.soft_check, a.soft_reason)} ${esc(a.soft_reason)}</span>` : ''}</span>${st === 'Evaluated' && a.pipelineId ? `<button class="btn sm" data-apply-job="${a.pipelineId}" style="margin-left:auto">Apply</button>` : `<span class="mono">${fmtDay(a.updated || a.date)}</span>`}</div>`).join('') || '<div class="row muted">None</div>'}</div>`;
+    return `<div class="card"><div class="card-h"><h3>${title}</h3><span class="pill ${pill}">${xs.length}</span></div>${xs.map((a) => `<div class="row" data-app="${a.id}" style="cursor:pointer"><b>${esc(a.company)}</b><span class="rr">${esc(a.role)}</span>${st === 'Evaluated' && a.pipelineId ? `<button class="btn sm" data-apply-job="${a.pipelineId}" style="margin-left:auto">Apply</button>` : `<span class="mono">${fmtDay(a.updated || a.date)}</span>`}</div>`).join('') || '<div class="row muted">None</div>'}</div>`;
   };
   $('#v-apps').innerHTML = `
     <div class="ph"><div><div class="kicker">data/applications.tsv · profile ${esc(D.profile || '—')}</div><h1>Applications</h1>
@@ -539,7 +573,7 @@ VIEWS.apps = () => {
       <button class="btn" data-a="add-app">+ Add manually</button></div></div>
     ${S.appsView === 'board' ? `<div class="board">${BOARD.map(([s, col]) => { const xs = apps.filter((a) => a.status === s); return `<div class="col" data-col-status="${s}"><div class="col-h"><i style="background:${col}"></i><b>${s}</b><span class="n">${xs.length}</span></div>${xs.map((a) => card(a, col)).join('') || '<div class="note" style="padding:10px;justify-content:center;border:1px dashed var(--rule);border-radius:6px">Nothing yet</div>'}</div>`; }).join('')}</div>`
       : `<div class="tablewrap"><table class="jobs"><thead><tr><th>Company</th><th>Role</th><th>Region</th><th>Status</th><th>Applied</th><th>Next step</th><th>Notes</th><th></th></tr></thead><tbody>${apps.filter((a) => a.status !== 'SKIP').map((a) => `<tr><td>${a.url ? `<a class="co" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.company)}${ext}</a>` : esc(a.company)}</td><td>${esc(a.role)}</td><td>${RPILL(a.region)}</td>
-        <td><select class="sel" data-app-status="${a.id}">${D.states.filter((s) => s !== 'SKIP').map((s) => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select> ${softBadge(a.soft_check, a.soft_reason)}</td><td class="mono">${fmtDay(a.date)}</td><td>${esc(a.next)}${a.next_date ? ` <span class="mono muted">${fmtDay(a.next_date)}</span>` : ''}</td><td class="why" style="max-width:260px">${esc(a.notes)}</td><td><button class="btn sm ghost" data-app="${a.id}">Edit</button></td></tr>`).join('') || '<tr><td colspan="8" class="muted">No applications yet.</td></tr>'}</tbody></table></div>`}
+        <td><select class="sel" data-app-status="${a.id}">${D.states.filter((s) => s !== 'SKIP').map((s) => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td><td class="mono">${fmtDay(a.date)}</td><td>${esc(a.next)}${a.next_date ? ` <span class="mono muted">${fmtDay(a.next_date)}</span>` : ''}</td><td class="why" style="max-width:260px">${esc(a.notes)}</td><td><button class="btn sm ghost" data-app="${a.id}">Edit</button></td></tr>`).join('') || '<tr><td colspan="8" class="muted">No applications yet.</td></tr>'}</tbody></table></div>`}
     <div class="closed" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">${list('Evaluated', 'Evaluated', 'line')}${list('Soft filter failed', 'SoftFailed', 'softf')}${list('Rejected', 'Rejected', 'bad')}${list('Discarded', 'Discarded', 'line')}</div>`;
 };
 
@@ -549,7 +583,6 @@ function appDialog(id) {
   dialog({
     kicker: `application #${a.id} · applied ${fmtDay(a.date)}`, title: `${esc(a.company)}`,
     body: `<div class="muted" style="margin-top:-8px">${esc(a.role)}${a.url ? ` · <a href="${esc(a.url)}" target="_blank" rel="noopener">posting ↗</a>` : ''}</div>
-      ${a.soft_check ? `<div class="softline" style="margin-top:4px">${softBadge(a.soft_check, a.soft_reason)} ${esc(a.soft_reason || 'no reason recorded')}</div>` : '<div class="note">Soft check: not checked yet.</div>'}
       <div class="dlg-form">
         <div class="field"><label>Status</label><select id="adStatus">${D.states.map((s) => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
         <div class="field"><label>Next step date</label><input type="date" id="adDate" value="${esc(a.next_date)}"></div>
@@ -636,9 +669,9 @@ function softPanel() {
   const body = !D.profileInfo ? '<span class="muted">No profile yet.</span>'
     : !sf.exists ? `<div class="note">No <span class="mono">${esc(sf.file)}</span> yet. Copy <span class="mono">profiles/example/soft-filters.yml</span> there and edit it.</div>`
     : `${sf.errors.length ? `<div class="note" style="color:var(--bad)">${sf.errors.map(esc).join('<br>')}</div>` : ''}
-      <div class="tablewrap"><table class="jobs softrules"><thead><tr><th>Id</th><th>Rule</th><th>If the posting doesn’t say</th></tr></thead><tbody>${sf.rules.map((r) => `<tr><td class="mono">${esc(r.id)}</td><td>${esc(r.rule)}</td><td><span class="pill ${SOFT[r.if_not_mentioned]?.[0] || 'line'}">${esc(r.if_not_mentioned)}</span></td></tr>`).join('') || '<tr><td colspan="3" class="muted">No rules.</td></tr>'}</tbody></table></div>`;
-  return `<div class="card" style="margin-top:18px"><div class="card-h"><h3>Soft filters (checked by Claude at apply time)</h3><span class="mono muted">${esc(sf?.file || '')} · read-only here</span></div>
-    <div class="card-b" style="display:flex;flex-direction:column;gap:12px"><div class="note"><span>Each job’s description is checked against these rules when you press Fill &amp; submit (the queue runs the check automatically before filling), or when you ask Claude to apply or soft-check, never after a scan. A fail is not applied and is tracked as <b>SoftFailed</b>; an unclear one waits under Needs you. Edit the rules in that file.</span></div>${body}</div></div>`;
+      <div class="tablewrap"><table class="jobs softrules"><thead><tr><th>Id</th><th>Rule</th><th>If the posting doesn’t say</th></tr></thead><tbody>${sf.rules.map((r) => `<tr><td class="mono">${esc(r.id)}</td><td>${esc(r.rule)}</td><td><span class="pill line">${esc(r.if_not_mentioned)}</span></td></tr>`).join('') || '<tr><td colspan="3" class="muted">No rules.</td></tr>'}</tbody></table></div>`;
+  return `<div class="card" style="margin-top:18px"><div class="card-h"><h3>Your preferences (read by fit scoring)</h3><span class="mono muted">${esc(sf?.file || '')} · read-only here</span></div>
+    <div class="card-b" style="display:flex;flex-direction:column;gap:12px"><div class="note"><span>When you press <b>Apply soft filtering</b> on a job list, Claude scores each job on three dimensions, 0-100 each: technical (required skills), experience (similar work done) and discrepancy (years, seniority, degree, visa, location, joining date, salary and these preferences; 100 = none). Code combines them into the 0-100 fit score with the weights in <span class="mono">config/scoring.yml</span>; a clear conflict with a preference caps the discrepancy at 10, which sinks the score. Nothing is dropped automatically: sort by fit and pick. Edit the rules in that file.</span></div>${body}</div></div>`;
 }
 function updatePreviewCounts() {
   if (S.view !== 'filters') return;
@@ -675,7 +708,7 @@ VIEWS.scan = () => {
       <div class="card"><div class="card-h"><h3>Run a scan</h3>${D.scan.running ? '<span class="pill warn"><span class="spin"></span> running</span>' : ''}</div>
         <div class="card-b" style="display:flex;flex-direction:column;gap:16px">
           <div class="formgrid" style="grid-template-columns:1fr 1fr">
-            <div class="field"><label>Sources</label><select data-sk="source"><option value="all" ${o.source === 'all' ? 'selected' : ''}>All enabled (${src.companiesOn} companies, ${src.boardsOn} boards${src.jobspyOn ? ', JobSpy' : ''})</option><option value="ats" ${o.source === 'ats' ? 'selected' : ''}>Company ATS boards only</option><option value="boards" ${o.source === 'boards' ? 'selected' : ''}>Job boards only</option><option value="jobspy" ${o.source === 'jobspy' ? 'selected' : ''}>JobSpy only</option></select></div>
+            <div class="field"><label>Sources</label><select data-sk="source"><option value="all" ${o.source === 'all' ? 'selected' : ''}>All enabled (${src.companiesOn} companies, ${src.boardsOn} boards${src.sitesOn ? ', Job Sites' : ''})</option><option value="ats" ${o.source === 'ats' ? 'selected' : ''}>Company ATS boards only</option><option value="boards" ${o.source === 'boards' ? 'selected' : ''}>Job boards only</option><option value="sites" ${o.source === 'sites' || o.source === 'jobspy' ? 'selected' : ''}>Job Sites only (Indeed, Naukri, LinkedIn)</option></select></div>
             <div class="field"><label>Only one company</label><input data-sk="company" value="${esc(o.company)}" placeholder="e.g. Deepgram (optional)"></div>
           </div>
           <div style="display:flex;gap:22px;flex-wrap:wrap">${tg('dryRun', 'Dry run (save nothing)', o.dryRun)}${tg('why', 'Explain drops (--why)', o.why)}<span class="toggle" title="Comes with the Claude integration" style="opacity:.45;cursor:not-allowed"><i></i>Score new jobs with Claude</span></div>
@@ -692,8 +725,8 @@ VIEWS.scan = () => {
     </div>
     ${lines.length ? `<div class="card" style="margin-top:18px"><div class="card-h"><h3>${D.scan.running ? 'Live output' : 'Output of the last scan'}</h3></div><div class="card-b"><pre class="log" id="scanLog">${esc(lines.slice(-300).join('\n'))}</pre></div></div>` : ''}
     <div class="card" style="margin-top:18px"><div class="card-h"><h3>Sources</h3><div class="r"><button class="btn sm" data-sa="add-company">+ Add company</button></div></div>
-      <table class="plain"><thead><tr><th>Source</th><th>Kind</th><th>Covers</th><th>Last scan found</th><th>Matched</th><th>On</th></tr></thead><tbody>
-      ${src.rows.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.kind)}</td><td>${esc(x.covers)}</td><td class="mono">${x.found == null ? '<span class="muted">—</span>' : x.found.toLocaleString()}</td><td class="mono">${x.matched ?? '—'}</td>
+      <table class="plain"><thead><tr><th>Source</th><th>Kind</th><th>Covers</th><th>Last scan found</th><th>Matched</th><th>Time</th><th>On</th></tr></thead><tbody>
+      ${src.rows.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.kind)}</td><td>${esc(x.covers)}</td><td class="mono">${x.found == null ? '<span class="muted">—</span>' : x.found.toLocaleString()}</td><td class="mono">${x.matched ?? '—'}</td><td class="mono">${x.time ? esc(x.time) : '<span class="muted">—</span>'}</td>
         <td>${x.toggle == null ? '<span class="note">per company</span>' : `<span class="toggle ${x.toggle ? 'on' : ''}" data-src="${esc(x.id)}"><i></i></span>`}</td></tr>`).join('')}
       </tbody></table></div>
     <div class="card" style="margin-top:18px"><div class="card-h"><h3>Scan history</h3><span class="mono muted">data/scan-runs.tsv</span></div>
@@ -844,6 +877,8 @@ document.addEventListener('click', async (e) => {
   if (t.closest('#newOnly')) { S.newOnly = !S.newOnly; return render(); }
   if (t.closest('#exportBtn')) return exportCsv();
   if (t.closest('#applyAllBtn')) return confirmApply(rowsFor().filter(selectable));
+  if (t.closest('#scoreBtn')) return startScoring();
+  if (t.closest('#scoreStop')) return act('/api/score/stop', {});
   const jb = t.closest('[data-job]');
   if (jb) return renderDrawer(jb.dataset.job);
   const rowAct = t.closest('[data-row]');

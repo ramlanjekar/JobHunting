@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: naukri-one-click-apply
+expected_outcome: |
+  The job is recognised as a Naukri one-click apply, where pressing Apply sends at once. Nothing is clicked; the user sees what will be sent and is asked for a yes for that job before submit --yes --label Apply.

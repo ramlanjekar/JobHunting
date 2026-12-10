@@ -2,9 +2,12 @@
 # q: phrases; a question whose label contains any of them (case and punctuation ignored) gets `a`.
 # For dropdowns, radios and checkboxes, `a` is matched against the option text.
 # Claude adds entries here (`node src/apply.mjs remember ...`) when you answer a new question.
-- q: [notice period]
-  a: "Immediate"
-- q: [expected ctc, expected salary, expected compensation]
-  a: "20 LPA"
-- q: [require sponsorship, need sponsorship, visa sponsorship]
-  a: "No"
+# Format (fill in your own answers during onboarding; never copy someone else's):
+#
+# - q: [notice period]
+#   a: "30 days"
+# - q: [expected ctc, expected salary, expected compensation]
+#   a: "20 LPA"
+# - q: [require sponsorship, need sponsorship, visa sponsorship]
+#   a: "No"
+[]

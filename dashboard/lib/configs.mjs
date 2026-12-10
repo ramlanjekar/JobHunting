@@ -3,12 +3,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
-import { ROOT } from '../../src/lib/store.mjs';
+import { ROOT, activeProfile } from '../../src/lib/store.mjs';
+import { searchRel, scanSettings } from '../../src/lib/settings.mjs';
 import { detectProvider } from '../../src/providers/index.mjs';
 
 const file = (rel) => path.join(ROOT, rel);
+// The selected person's search file (profiles/<name>/search/<f>); read from the example until they have one.
+const mine = (f) => {
+  const rel = searchRel(activeProfile() || 'example', f);
+  if (!fs.existsSync(file(rel)) && fs.existsSync(file(searchRel('example', f)))) {
+    fs.mkdirSync(path.dirname(file(rel)), { recursive: true });
+    fs.copyFileSync(file(searchRel('example', f)), file(rel));
+  }
+  return rel;
+};
 export const readDoc = (rel) => YAML.parseDocument(fs.existsSync(file(rel)) ? fs.readFileSync(file(rel), 'utf8') : '');
-export const writeDoc = (rel, doc) => fs.writeFileSync(file(rel), doc.toString({ lineWidth: 0, flowCollectionPadding: false }));
 export const readPlain = (rel) => readDoc(rel).toJS() || {};
 
 const scalar = (v) => (typeof v === 'string' ? YAML.stringify(v, { lineWidth: 0 }).trim() : String(v));
@@ -36,9 +45,9 @@ export function patchYaml(rel, edits) {
   fs.writeFileSync(file(rel), text);
 }
 
-// ---------- search.yml (scan filters) ----------
+// ---------- search.yml (the person's scan filters) ----------
 export function searchConfig() {
-  const s = readPlain('config/search.yml');
+  const s = readPlain(mine('search.yml'));
   return {
     titlePositive: s.title?.positive || [],
     titleNegative: s.title?.negative || [],
@@ -51,7 +60,7 @@ export function searchConfig() {
     minLpa: s.salary?.min_lpa ?? 0,
     keepMissingSalary: s.salary?.keep_missing !== false,
     maxAgeDays: s.max_posting_age_days ?? null,
-    concurrency: s.concurrency ?? 6,
+    concurrency: scanSettings().ats.concurrency, // shared: config/scan-settings.yml
   };
 }
 
@@ -71,13 +80,12 @@ export function saveSearchConfig(c) {
     minLpa: [['salary', 'min_lpa'], num(c.minLpa, 0)],
     keepMissingSalary: [['salary', 'keep_missing'], !!c.keepMissingSalary],
     maxAgeDays: [['max_posting_age_days'], num(c.maxAgeDays, 180)],
-    concurrency: [['concurrency'], num(c.concurrency, 6)],
   };
   // Only what changed is written.
   const edits = Object.entries(want)
     .filter(([k, [, v]]) => JSON.stringify(cur[k]) !== JSON.stringify(v))
     .map(([, [p, v, raw]]) => ({ path: p, value: raw ?? v }));
-  if (edits.length) patchYaml('config/search.yml', edits);
+  if (edits.length) patchYaml(mine('search.yml'), edits);
   return searchConfig();
 }
 
@@ -89,11 +97,13 @@ const BOARD_INFO = {
 };
 
 export function sources(lastScan) {
-  const { companies = [] } = readPlain('config/companies.yml');
-  const boards = readPlain('config/boards.yml');
-  const jobspy = readPlain('config/jobspy.yml');
+  const { companies = [] } = readPlain(mine('companies.yml'));
+  const boards = readPlain(mine('boards.yml'));
+  const sites = readPlain(mine('job-sites.yml'));
   const found = lastScan?.bySource || {};
   const matched = lastScan?.matchedBy || {};
+  // "greenhouse 36 companies 14.2s (0.4s each)" from the scan's "Time by source" line -> { greenhouse: '0.4s each' }
+  const time = Object.fromEntries(String(lastScan?.timeBySource || '').split(', ').map((p) => p.match(/^(\S+) .*\((\S+) each\)$/)).filter(Boolean).map((m) => [m[1], `${m[2]} each`]));
   const sum = (pred, m) => Object.entries(m).filter(([k]) => pred(k)).reduce((a, [, v]) => a + v, 0);
   const ats = {};
   for (const c of companies) {
@@ -103,19 +113,20 @@ export function sources(lastScan) {
     if (c.enabled !== false) ats[p].on++;
   }
   const rows = Object.entries(ats).sort((a, b) => b[1].total - a[1].total).map(([p, n]) => ({
-    id: `ats:${p}`, name: p[0].toUpperCase() + p.slice(1), kind: 'Company ATS', covers: `companies.yml · ${n.on}/${n.total} on`,
+    id: `ats:${p}`, name: p[0].toUpperCase() + p.slice(1), kind: 'Company ATS', covers: `companies.yml · ${n.on}/${n.total} on`, time: time[p] || null,
     found: found[p] ?? null, matched: matched[p] ?? null, toggle: null,
   }));
   for (const [b, info] of Object.entries(BOARD_INFO)) {
     if (!(b in boards)) continue;
-    rows.push({ id: `board:${b}`, name: info.label, kind: info.kind, covers: describeBoard(b, boards[b]), found: found[b] ?? null, matched: matched[b] ?? null, toggle: boards[b]?.enabled !== false });
+    rows.push({ id: `board:${b}`, name: info.label, kind: info.kind, covers: describeBoard(b, { ...(scanSettings().boards[b] || {}), ...boards[b] }), found: found[b] ?? null, matched: matched[b] ?? null, toggle: boards[b]?.enabled !== false, time: time[b] || null });
   }
-  const sites = jobspy.defaults?.sites || [];
+  const siteList = sites.sites || [];
   rows.push({
-    id: 'jobspy', name: 'JobSpy', kind: 'Aggregator (Python)', covers: `${sites.join(' · ')} · ${(jobspy.searches || []).length} searches`,
-    found: sum((k) => k.startsWith('jobspy:'), found) || null, matched: sum((k) => k.startsWith('jobspy:'), matched) || null, toggle: jobspy.enabled === true,
+    id: 'sites', name: 'Job Sites', kind: 'Indeed · Naukri · LinkedIn (powered by JobSpy)', covers: `${siteList.join(' · ')} · ${(sites.searches || []).length} searches`,
+    found: sum((k) => k.startsWith('jobspy:'), found) || null, matched: sum((k) => k.startsWith('jobspy:'), matched) || null, toggle: sites.enabled === true,
+    time: Object.entries(time).filter(([k]) => k.startsWith('jobspy:')).map(([k, v]) => `${k.slice(7)} ${v}`).join(' · ') || null,
   });
-  return { rows, companies: companies.length, companiesOn: companies.filter((c) => c.enabled !== false).length, boardsOn: Object.keys(BOARD_INFO).filter((b) => boards[b] && boards[b].enabled !== false).length, jobspyOn: jobspy.enabled === true, jobspySites: sites.length };
+  return { rows, companies: companies.length, companiesOn: companies.filter((c) => c.enabled !== false).length, boardsOn: Object.keys(BOARD_INFO).filter((b) => boards[b] && boards[b].enabled !== false).length, sitesOn: sites.enabled === true, siteCount: siteList.length };
 }
 
 function describeBoard(b, cfg = {}) {
@@ -126,25 +137,25 @@ function describeBoard(b, cfg = {}) {
 }
 
 export function toggleSource(id, on) {
-  if (id === 'jobspy') {
-    patchYaml('config/jobspy.yml', [{ path: ['enabled'], value: !!on }]);
+  if (id === 'sites' || id === 'jobspy') {
+    patchYaml(mine('job-sites.yml'), [{ path: ['enabled'], value: !!on }]);
   } else if (id.startsWith('board:')) {
     const b = id.slice(6);
-    patchYaml('config/boards.yml', [{ path: [b, 'enabled'], value: !!on }]);
-  } else throw new Error('Company ATS sources are turned on and off per company in config/companies.yml');
+    patchYaml(mine('boards.yml'), [{ path: [b, 'enabled'], value: !!on }]);
+  } else throw new Error('Company ATS sources are turned on and off per company in companies.yml');
 }
 
 export function addCompany({ name, careers_url, notes }) {
   if (!name || !/^https:\/\//.test(careers_url || '')) throw new Error('Give a company name and its https careers URL');
   if (!detectProvider({ careers_url })) throw new Error('That URL is not a Greenhouse, Lever, Ashby, Workable or Workday board');
-  const rel = 'config/companies.yml';
+  const rel = mine('companies.yml');
   const { companies = [] } = readPlain(rel);
   if (companies.some((c) => c.careers_url === careers_url)) throw new Error(`${careers_url} is already in companies.yml`);
   // Append an entry at the end of the list, in the file's own style.
   let text = fs.readFileSync(file(rel), 'utf8').replace(/\s*$/, '\n');
   text += `\n  - name: ${scalar(name)}\n    careers_url: ${careers_url}\n${notes ? `    notes: ${scalar(notes)}\n` : ''}`;
   const after = YAML.parse(text)?.companies || [];
-  if (after.length !== companies.length + 1 || after.at(-1).careers_url !== careers_url) throw new Error('Could not add it safely; add it to config/companies.yml by hand');
+  if (after.length !== companies.length + 1 || after.at(-1).careers_url !== careers_url) throw new Error(`Could not add it safely; add it to ${rel} by hand`);
   fs.writeFileSync(file(rel), text);
 }
 
