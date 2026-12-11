@@ -6,6 +6,7 @@ import YAML from 'yaml';
 import { ROOT, activeProfile } from '../../src/lib/store.mjs';
 import { searchRel, scanSettings } from '../../src/lib/settings.mjs';
 import { detectProvider } from '../../src/providers/index.mjs';
+import { filtersOff, HARD_KEYS } from '../../src/lib/hardfilters.mjs';
 
 const file = (rel) => path.join(ROOT, rel);
 // The selected person's search file (profiles/<name>/search/<f>); read from the example until they have one.
@@ -87,6 +88,19 @@ export function saveSearchConfig(c) {
     .map(([, [p, v, raw]]) => ({ path: p, value: raw ?? v }));
   if (edits.length) patchYaml(mine('search.yml'), edits);
   return searchConfig();
+}
+
+/** Hard filters switched off (search.yml `filters_off`). */
+export const filtersOffNow = () => filtersOff(readPlain(mine('search.yml')));
+export function saveFiltersOff(off) {
+  const keys = HARD_KEYS.filter((k) => off.includes(k));
+  const rel = mine('search.yml');
+  if (!readDoc(rel).has('filters_off')) {
+    // First time: add the key with a comment, as one line, so later saves replace only its value.
+    const text = fs.existsSync(file(rel)) ? fs.readFileSync(file(rel), 'utf8') : '';
+    fs.writeFileSync(file(rel), `${text.replace(/\n*$/, '\n')}\n# Hard filters switched off on the dashboard (Jobs page, "Refresh list").\nfilters_off: ${inline(keys)}\n`);
+  } else patchYaml(rel, [{ path: ['filters_off'], value: keys }]);
+  return filtersOffNow();
 }
 
 // ---------- sources ----------

@@ -20,6 +20,7 @@ const S = {
   draftLists: null, draftSearch: null, listsDirty: false, searchDirty: false, preview: null,
   scanOpts: { source: 'all', company: '', dryRun: false, why: false }, editCand: null, editAns: null, cvOutput: null,
   chatOpen: false, refs: [], chat: [], drawerJob: null,
+  hardDraft: null, // hard filters switched off on the Jobs page but not yet applied (Refresh list)
 };
 
 // ---------- api ----------
@@ -272,8 +273,9 @@ VIEWS.jobs = () => {
   $('#ruleBasic').innerHTML = exprHtml(L.basic);
   $('#ruleAdv').innerHTML = exprHtml(L.advanced);
   $('#ruleAdv').classList.toggle('empty', !L.advanced.rules.length);
+  renderHard(all);
   const n = (l) => all.filter((j) => inList(j, l)).length;
-  const tabs = [['basic', 'Basic list', 'passed basic filter'], ['adv', 'Advanced list', advDefined(r) ? 'basic + advanced' : 'not defined'], ['active', 'In queue / applied', ''], ['skipped', 'Skipped', ''], ['out', 'Filtered out', 'failed basic']];
+  const tabs = [['basic', 'Basic list', 'search rules + postings + basic rule'], ['adv', 'Advanced list', advDefined(r) ? 'basic + advanced rule + description rules' : 'not defined'], ['active', 'In queue / applied', ''], ['skipped', 'Skipped', ''], ['out', 'Filtered out', 'failed basic']];
   $('#listTabs').innerHTML = tabs.map(([k, l, h]) => `<button class="tab ${S.list === k ? 'on' : ''}" data-list="${k}">${l} <span class="n">${n(k)}</span>${h ? `<span class="hint">${h}</span>` : ''}</button>`).join('');
   const srcs = [...new Set(all.map((j) => j.source))].sort();
   $('#srcSel').innerHTML = `<option value="">All sources</option>${srcs.map((s) => `<option ${S.src === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}`;
@@ -310,7 +312,7 @@ VIEWS.jobs = () => {
       return `<tr data-id="${j.id}" class="${S.picked.has(j.id) ? 'picked' : ''}">
       <td class="chk"><input type="checkbox" class="cb pick" ${S.picked.has(j.id) ? 'checked' : ''} ${selectable(j) ? '' : 'disabled title="Already in the queue, applied or skipped"'}></td>
       <td><a class="co" href="${esc(j.url)}" target="_blank" rel="noopener" title="Open the posting">${esc(j.company)}${ext}</a></td>
-      <td><button class="ttl" data-job="${j.id}">${esc(j.title)}</button>${j.note ? `<div class="why">✎ ${esc(j.note)}</div>` : ''}</td>
+      <td><button class="ttl" data-job="${j.id}">${esc(j.title)}</button>${j.note ? `<div class="why">✎ ${esc(j.note)}</div>` : ''}${S.list === 'out' ? outWhy(j) : S.list === 'basic' ? advWhy(j) : ''}</td>
       ${c.location ? `<td class="loc">${esc(j.location)}</td>` : ''}
       ${c.mode ? `<td><span class="pill line">${esc(j.workplace)}</span></td>` : ''}
       ${c.salary ? `<td class="sal">${salCell(j)}</td>` : ''}
@@ -326,6 +328,49 @@ VIEWS.jobs = () => {
   $('#countline').textContent = `${plural(rows.length, 'job')} · sorted by ${$('#sortSel').selectedOptions[0].text.replace('Sort: ', '').toLowerCase()}`;
   syncBulk();
 };
+
+// ---------- Hard filters: switch each on or off, then "Refresh list" rebuilds the lists with them ----------
+const hardLabel = (k) => D.hardFilters.find((f) => f.key === k)?.label || k;
+const hardSaved = () => new Set(D.filtersOff || []);
+const hardDraft = () => S.hardDraft || hardSaved();
+const hardChanges = () => D.hardFilters.filter((f) => hardSaved().has(f.key) !== hardDraft().has(f.key)).length;
+// In the Basic / Advanced list with these filters switched off (the list rules as last built).
+const advKeys = () => D.hardFilters.filter((f) => f.list === 'advanced').map((f) => f.key);
+const basicWith = (j, off) => j.view !== 'skipped' && j.basicRule && !(j.hard || []).some((d) => !off.has(d.key) && !advKeys().includes(d.key));
+const advWith = (j, off) => basicWith(j, off) && j.advRule && !(j.hard || []).some((d) => !off.has(d.key) && advKeys().includes(d.key));
+function renderHard(all) {
+  const saved = hardSaved(), draft = hardDraft();
+  const pool = all.filter((j) => j.view !== 'skipped');
+  const caught = (k) => pool.filter((j) => (j.hard || []).some((d) => d.key === k)).length;
+  const changes = hardChanges();
+  let delta = '';
+  if (changes) {
+    const cnt = (fn, off) => pool.filter((j) => fn(j, off)).length;
+    delta = `Basic ${cnt(basicWith, saved)} → ${cnt(basicWith, draft)} · Advanced ${cnt(advWith, saved)} → ${cnt(advWith, draft)}`;
+  }
+  const chip = (f) => {
+    const on = !draft.has(f.key);
+    return `<button class="hchip ${on ? 'on' : 'off'} ${saved.has(f.key) !== draft.has(f.key) ? 'pending' : ''}" data-hard="${f.key}" title="${esc(f.hint)}. Catches ${caught(f.key)} job(s) here.${on ? ' Click to switch off.' : ' Off: these jobs count. Click to switch on.'}"><i></i><span>${esc(f.label)}</span><b>${caught(f.key)}</b></button>`;
+  };
+  const group = (g, gl) => `<span class="hg"><span class="gl">${gl}</span>${D.hardFilters.filter((f) => f.group === g).map(chip).join('')}</span>`;
+  $('#hardCard').innerHTML = `<div class="hard-h"><span class="tag">Filters</span>
+      <span class="sub">The scan keeps every job whose title you approved. Switch a filter off, then refresh.</span>
+      <span class="acts">${changes ? `<span class="delta">${delta}</span><button class="btn sm ghost" id="hardDiscard">Discard</button>` : ''}
+      <button class="btn sm ${changes ? 'hot' : ''}" id="hardRefresh" ${changes ? '' : 'disabled title="Switch a filter on or off first"'}>↻ Refresh list${changes ? ` · ${changes} change${changes === 1 ? '' : 's'}` : ''}</button></span></div>
+    <div class="hard-row"><span class="tag">Basic list</span><div class="hard-g">${group('search', 'Search rules')}${group('check', 'Postings')}</div></div>
+    <div class="hard-row"><span class="tag">Advanced list</span><div class="hard-g">${group('jd', 'Description rules')}</div><button class="btn sm ghost" data-list-link="adv" style="margin-left:auto">Open Advanced list</button></div>`;
+}
+const advWhy = (j) => (j.advOut || []).length ? `<div class="why out" title="${esc(j.advOut.map((d) => d.evidence).filter(Boolean).join('\n'))}">✕ not in Advanced · ${j.advOut.map((d) => `${esc(hardLabel(d.key))}: ${esc(d.why)}`).join(' · ')}</div>` : '';
+function outWhy(j) {
+  const h = j.hardOut || [];
+  if (!h.length) return j.basicRule === false ? '<div class="why out">✕ basic rule</div>' : '';
+  return `<div class="why out" title="${esc(h.map((d) => d.evidence).filter(Boolean).join('\n'))}">✕ ${h.map((d) => `${esc(hardLabel(d.key))}: ${esc(d.why)}`).join(' · ')}</div>`;
+}
+async function refreshHard() {
+  const off = [...hardDraft()];
+  const r = await act('/api/filters/hard', { off });
+  if (r) { S.hardDraft = null; S.picked.clear(); toast(off.length ? `List refreshed · ${off.length} filter${off.length === 1 ? '' : 's'} off` : 'List refreshed · every filter on'); render(); }
+}
 
 // ---------- "Apply soft filtering": fit scores for the jobs this panel shows ----------
 const unscored = (j) => j.fit == null || !!j.fitInfo?.stale;
@@ -397,6 +442,7 @@ function renderDrawer(id) {
         <div class="note" style="margin-top:6px">${esc(f.reason)}</div>
         ${f.discrepancies?.length ? `<ul class="note" style="margin:6px 0 0;padding-left:18px">${f.discrepancies.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
         ${f.matched || f.missing || f.similar ? `<div class="note muted" style="margin-top:6px">${f.matched ? `Has: ${esc(f.matched)}. ` : ''}${f.missing && f.missing !== 'none' ? `Missing: ${esc(f.missing)}. ` : ''}${f.similar && f.similar !== 'none' ? `Similar work: ${esc(f.similar)}.` : ''}</div>` : ''}` : '<div class="note">Not scored yet. Press <b>Apply soft filtering</b> on the list to score the jobs it shows.</div>'}
+      ${(j.hard || []).length ? `<div><div class="kicker">Hard filters it fails</div><div class="hardlist">${j.hard.map((d) => { const off = (D.filtersOff || []).includes(d.key); return `<div><span class="pill ${off ? 'line' : 'bad'}">${esc(hardLabel(d.key))}${off ? ' · off' : ''}</span> <span class="mono muted">${advKeys().includes(d.key) ? 'advanced' : 'basic'}</span> ${esc(d.why)}${d.evidence ? `<div class="ev">${esc(d.evidence)}</div>` : ''}</div>`; }).join('')}</div></div>` : ''}
       <div><div class="kicker">What applying will use</div><div class="chips">
         <span class="chip ${P?.resume ? '' : 'neg'}">Résumé ${P?.resume ? '✓ ' + esc(P.resume.file) : 'missing'}</span>
         <span class="chip">${plural(P?.answers.length || 0, 'saved answer')}</span>
@@ -637,7 +683,7 @@ VIEWS.filters = () => {
   const card = (r) => `<div class="card"><div class="card-h">${RPILL(r)}<h3>${r === 'india' ? 'India' : 'Rest of world'}</h3><div class="r"><span class="mono muted" id="pv-${r}"></span></div></div>
     <div class="card-b" style="display:flex;flex-direction:column;gap:14px">
       <div class="kicker" style="margin:0">Basic filter · decides the Basic list</div><div class="rb">${groupHtml(r, 'basic', S.draftLists[r].basic, [])}</div>
-      <div class="kicker" style="margin:0">Advanced filter · applied on top of basic</div><div class="rb ${S.draftLists[r].advanced.rules.length ? '' : 'draft'}">${groupHtml(r, 'advanced', S.draftLists[r].advanced, [])}
+      <div class="kicker" style="margin:0">Advanced filter · applied on top of basic, plus the description rules${(D.filtersOff || []).filter((k) => advKeys().includes(k)).length ? ` (${(D.filtersOff || []).filter((k) => advKeys().includes(k)).length} off)` : ''} · <a href="#" data-view-link="jobs" data-region="${r}">switch them on the ${r === 'india' ? 'India' : 'World'} page</a></div><div class="rb ${S.draftLists[r].advanced.rules.length ? '' : 'draft'}">${groupHtml(r, 'advanced', S.draftLists[r].advanced, [])}
       ${S.draftLists[r].advanced.rules.length ? '' : '<div class="note">Not defined yet: the Advanced list stays empty. Fit score works once Claude scores jobs.</div>'}</div>
     </div></div>`;
   const tog = (k, l) => `<span class="toggle ${s[k] ? 'on' : ''}" data-st="${k}"><i></i>${l}</span>`;
@@ -646,8 +692,9 @@ VIEWS.filters = () => {
       <div class="sub">Three layers. The <b>scan filters</b> decide whether a job is kept at all (they apply on the next scan). The <b>basic</b> rule puts a kept job in its region’s Basic list. The <b>advanced</b> rule picks the short list from that.</div></div>
       <div class="acts"><span class="note" id="dirtyNote">${S.listsDirty || S.searchDirty ? 'Unsaved changes' : ''}</span><button class="btn" data-fa="discard">Discard changes</button><button class="btn primary" data-fa="save">Save filters</button></div></div>
     <div class="fcols">${card('india')}${card('world')}</div>
-    <div class="card" style="margin-top:18px"><div class="card-h"><h3>Scan filters</h3><span class="mono muted">config/search.yml · used by the next scan</span></div>
+    <div class="card" style="margin-top:18px"><div class="card-h"><h3>Scan filters</h3><span class="mono muted">search.yml · title: what the scan stores · the rest: hard filters, applied to every stored job</span></div>
       <div class="card-b" style="display:flex;flex-direction:column;gap:18px">
+        <div class="note">The scan stores every job whose title passes. Location, salary and posting age below are hard filters: saving them rebuilds your lists at once, old jobs included. Switch any hard filter off on a Jobs page.</div>
         <div class="field"><label>Title must contain one of</label>${chipEditor('titlePositive')}</div>
         <div class="field"><label>Title must not contain</label>${chipEditor('titleNegative', true)}</div>
         <div class="field"><label>Cities (any work mode)</label>${chipEditor('cities')}</div>
@@ -878,6 +925,12 @@ document.addEventListener('click', async (e) => {
   if (t.closest('#exportBtn')) return exportCsv();
   if (t.closest('#applyAllBtn')) return confirmApply(rowsFor().filter(selectable));
   if (t.closest('#scoreBtn')) return startScoring();
+  const hc = t.closest('[data-hard]');
+  if (hc) { const d = new Set(hardDraft()); d.has(hc.dataset.hard) ? d.delete(hc.dataset.hard) : d.add(hc.dataset.hard); S.hardDraft = d; return render(); }
+  if (t.closest('#hardRefresh')) return refreshHard();
+  const ll = t.closest('[data-list-link]');
+  if (ll) { S.list = ll.dataset.listLink; S.picked.clear(); return render(); }
+  if (t.closest('#hardDiscard')) { S.hardDraft = null; return render(); }
   if (t.closest('#scoreStop')) return act('/api/score/stop', {});
   const jb = t.closest('[data-job]');
   if (jb) return renderDrawer(jb.dataset.job);

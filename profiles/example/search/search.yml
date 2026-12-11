@@ -20,3 +20,9 @@ salary:
   keep_missing: true        # keep jobs that post no salary
 
 max_posting_age_days: 180
+
+# The scan stores every job whose title passes; location, salary and age above, fake postings and the
+# description rules are hard filters the dashboard applies when it builds the lists. Switched off here
+# (or on a Jobs page): location, salary, age, fake, experience, sponsorship, language, joiner, part_time,
+# remote_only_abroad.
+filters_off: []

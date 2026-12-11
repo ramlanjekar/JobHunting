@@ -3,11 +3,15 @@
 //
 // A rule is a group { join: any|all, rules: [leaf | group] }; a leaf is { field, op, value }.
 // An empty or missing advanced rule means "not defined yet": the Advanced list stays empty.
+// Before either rule, the hard filters (src/lib/hardfilters.mjs: location, salary, age, fake, description rules)
+// take a job out of the Basic list, the description rules out of the Advanced list; the ones switched off in search.yml `filters_off` don't count.
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import { ROOT, activeProfile } from '../../src/lib/store.mjs';
 import { plausibleLpa } from '../../src/lib/filters.mjs';
+import { searchConfig as rawSearch } from '../../src/lib/settings.mjs';
+import { buildHardFilter, filtersOff, active, saveVerdicts, ADVANCED_KEYS } from '../../src/lib/hardfilters.mjs';
 
 /** The person's lists.yml (the active profile's unless one is named); the example's when they have none yet. */
 export function listsFile(profile = activeProfile(), { forWrite = false } = {}) {
@@ -129,12 +133,25 @@ export function matches(job, group) {
   return group.join === 'any' ? group.rules.some(test) : group.rules.every(test);
 }
 
-/** Mark each job with inBasic / inAdvanced for its region. */
-export function classify(jobs, lists) {
+/** Mark each job with inBasic / inAdvanced for its region. A job failing a hard filter that is on (j.hard) is out. */
+export function classify(jobs, lists, off = []) {
   return jobs.map((j) => {
     const L = lists[j.region];
-    const inBasic = matches(j, L.basic) !== false; // no basic rule = everything
+    const on = active(j.hard || [], off);
+    const hardOut = on.filter((d) => !ADVANCED_KEYS.includes(d.key)); // location, salary, age, fake: out of Basic
+    const advOut = on.filter((d) => ADVANCED_KEYS.includes(d.key)); // description rules: out of Advanced only
+    const basicRule = matches(j, L.basic) !== false; // no basic rule = everything
+    const inBasic = !hardOut.length && basicRule;
     const adv = matches(j, L.advanced);
-    return { ...j, inBasic, inAdvanced: inBasic && adv === true };
+    return { ...j, hardOut, advOut, basicRule, advRule: adv === true, inBasic, inAdvanced: inBasic && adv === true && !advOut.length };
   });
+}
+
+/** Pipeline rows -> the jobs the dashboard lists: enriched, every hard filter run, classified. */
+export function listJobs(rows, { profile = activeProfile(), fits = {}, lists = loadLists(profile) } = {}) {
+  const search = rawSearch(profile);
+  const hardOf = buildHardFilter(search);
+  const jobs = classify(rows.map((r) => enrich({ ...r, hard: hardOf(r) }, fits[r.url])), lists, filtersOff(search));
+  saveVerdicts();
+  return jobs;
 }

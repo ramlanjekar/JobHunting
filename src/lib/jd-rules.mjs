@@ -10,9 +10,10 @@
 // an Indian citizen in India (needs a visa abroad), working in English.
 // RULES[name](job) takes { text, title, location, region: 'india'|'world', workplace, lang }; `lang` is the
 // description's detected language (anything but 'english' drops it), computed outside this module.
-// Not wired into the scan or the dashboard yet.
+// Applied by the dashboard when it builds its lists (src/lib/hardfilters.mjs), each rule switchable there.
 
-export const CANDIDATE = { years: 0, toleranceYears: 1 };
+// toleranceYears 2 (user's choice 2026-12-11): "0-2", "2+" and "2-5 years" are kept; 3+ years is dropped (4+ when the posting hedges).
+export const CANDIDATE = { years: 0, toleranceYears: 2 };
 
 // ---------- text ----------
 export function clean(html) {
@@ -116,7 +117,7 @@ export function experienceRule(text, title = '', c = CANDIDATE) {
   const limit = c.years + c.toleranceYears + (weak ? 1 : 0);
   if (lenientMin <= limit) return { drop: false, why: `a lenient line asks only ${lenientMin} years` };
   return low.v > limit
-    ? { drop: true, why: `asks ${+low.v.toFixed(1)}+ years${weak ? ' (hedged posting, limit 2)' : ''}`, evidence: low.s.slice(0, 300) }
+    ? { drop: true, why: `asks ${+low.v.toFixed(1)}+ years${weak ? ` (hedged posting, limit ${limit})` : ''}`, evidence: low.s.slice(0, 300) }
     : { drop: false, why: `asks ${low.v} years, within reach`, evidence: low.s.slice(0, 300) };
 }
 

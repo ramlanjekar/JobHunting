@@ -1727,9 +1727,7 @@
    "region": "",
    "workplace": "",
    "why": "v4 said: asks 8+ years [HR Business Partner: 8+ years of experience.]"
-  }
- ],
- "drop": [
+  },
   {
    "rule": "experience",
    "text": "Experience: Min 2 years. Max 5 years. Kindly note that candidates with 1.5 years can apply too.",
@@ -1738,7 +1736,9 @@
    "region": "india",
    "workplace": "",
    "why": "explicit 1.5 ok | rule said: asks 2+ years [Experience: Min 2 years.]"
-  },
+  }
+ ],
+ "drop": [
   {
    "rule": "joiner",
    "text": "Notice period must be below 30 days.",

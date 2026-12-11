@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Job discovery for ONE person: read company job boards (ATS), Job Sites keyword searches (Indeed,
-// Naukri, LinkedIn; powered by JobSpy) and job boards (Internshala, Wellfound, HN), keep the jobs that
-// pass the person's scan rules, and add new ones to their own lists in data/profiles/<name>/.
+// Naukri, LinkedIn; powered by JobSpy) and job boards (Internshala, Wellfound, HN), keep the jobs whose title
+// the person approved (search.yml `title`), and add new ones to their own lists in data/profiles/<name>/.
+// Every other hard filter (location, salary, age, fake postings, description rules) is applied by the dashboard
+// when it builds its lists (src/lib/hardfilters.mjs), so each can be switched off there and old jobs follow.
 // Zero LLM tokens, zero logins.
 //
 // Settings: profiles/<name>/search/*.yml (what to search), config/scan-settings.yml + config/job-sites.yml
@@ -19,12 +21,11 @@ import { PROVIDERS, detectProvider } from './providers/index.mjs';
 import * as jobSites from './providers/job-sites.mjs';
 import * as boards from './boards/index.mjs';
 import { mapLimit, setHttpDefaults } from './lib/http.mjs';
-import { buildTitleFilter, buildLocationFilter, buildSalaryFilter, buildAgeFilter, regionOf } from './lib/filters.mjs';
+import { buildTitleFilter, buildSalaryFilter, regionOf } from './lib/filters.mjs';
 import { readTsv, appendTsv, nextId, today, fmtSalary, useProfile } from './lib/store.mjs';
 import { resolveProfileName } from './lib/profile.mjs';
 import { searchConfig, companiesFor, jobSitesConfig, boardsConfig, scanSettings, searchRel } from './lib/settings.mjs';
 import { saveJd, readJd } from './lib/jd.mjs';
-import { fakeCheck } from './lib/fakefilter.mjs';
 
 const args = process.argv.slice(2);
 const flag = (f) => args.includes(f);
@@ -61,9 +62,8 @@ if (source === 'ats' && !targets.length) {
 }
 
 const titleOk = buildTitleFilter(search.title);
-const locationOk = buildLocationFilter(search.location);
-const salaryOk = buildSalaryFilter(search.salary);
-const ageOk = buildAgeFilter(search.max_posting_age_days);
+// Only for its side effect: it sets job.lpa (salary in LPA) that the dashboard's salary filter reads.
+const setLpa = buildSalaryFilter(search.salary);
 
 const errors = [];
 const timings = {};
@@ -125,7 +125,7 @@ let boardNotes = [];
 const boardsRun = !runBoards
   ? Promise.resolve([])
   : timed('boards', async () => {
-      const keep = (j) => titleOk(j.title).ok && locationOk(j).ok;
+      const keep = (j) => titleOk(j.title).ok;
       const res = await boards.fetchAll(boardsCfg, opt('--boards')?.split(','), { keep });
       boardCounts = res.counts;
       boardNotes = res.notes || [];
@@ -141,11 +141,8 @@ const dropped = {};
 const droppedSamples = [];
 const matched = [];
 for (const job of all) {
-  let verdict = { ok: true };
-  for (const check of [(j) => titleOk(j.title), locationOk, salaryOk, ageOk, fakeCheck]) {
-    verdict = check(job);
-    if (!verdict.ok) break;
-  }
+  const verdict = titleOk(job.title);
+  setLpa(job);
   if (verdict.ok) matched.push(job);
   else {
     dropped[verdict.reason] = (dropped[verdict.reason] || 0) + 1;
@@ -229,7 +226,8 @@ console.log(`Region: India ${mR.india} matched / ${nR.india} new, rest of world 
 const matchedBy = matched.reduce((m, j) => ((m[j.source] = (m[j.source] || 0) + 1), m), {});
 console.log(`Matched by source: ${Object.entries(matchedBy).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
 console.log(`Matched ${matched.length}, new ${rows.length}${flag('--dry-run') ? ' (dry run, nothing written)' : ''}.`);
-console.log(`Dropped: ${Object.entries(dropped).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
+console.log(`Dropped by title: ${Object.entries(dropped).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
+console.log('Location, salary, age, fake-posting and description filters are applied on the dashboard (Jobs page, Hard filters).');
 if (errors.length) {
   console.log(`\n${errors.length} source(s) failed:`);
   for (const e of errors) console.log(`  - ${e}`);
@@ -243,7 +241,7 @@ if (show.length) {
   }
 }
 if (flag('--why') && droppedSamples.length) {
-  console.log('\nSample of dropped (non-title) jobs:');
+  console.log('\nSample of dropped jobs (a negative title word):');
   for (const [reason, j] of droppedSamples) console.log(`  [${reason}] ${j.company} | ${j.title} | ${j.location}`);
 }
 console.log(`\nNext: \`npm run score -- --profile ${profile}\` to fit-score them, or \`npm run dashboard\`.`);

@@ -129,6 +129,30 @@ input,select{font:inherit;color:inherit}
 .regionhead{display:flex;gap:18px;align-items:stretch;margin-bottom:18px;flex-wrap:wrap}
 .rule-card{flex:1;min-width:300px;background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:12px 16px;display:flex;gap:14px;align-items:center}
 .rule-card .tag{font:500 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);width:72px;flex:none}
+.hardcard{background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:12px 16px;margin:-6px 0 18px;display:flex;flex-direction:column;gap:10px}
+.hard-h{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.hard-h .tag{font:500 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);width:72px;flex:none}
+.hard-h .sub{font-size:12.5px;color:var(--muted);flex:1;min-width:240px}
+.hard-h .acts{display:flex;gap:6px;align-items:center;margin-left:auto}
+.hard-h .delta{font:12px var(--mono);color:var(--muted)}
+.hard-row{display:flex;align-items:center;gap:14px;border-top:1px dashed var(--rule-2);padding-top:9px}
+.hard-row .tag{font:500 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);width:72px;flex:none}
+.hard-g{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.hard-g .hg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.hard-g .gl{font:500 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+.hchip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--rule);background:#fff;border-radius:999px;padding:3px 10px 3px 4px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink)}
+.hchip i{width:26px;height:15px;border-radius:8px;background:var(--rule);position:relative;transition:background .15s;flex:none}
+.hchip i::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#fff;transition:left .15s}
+.hchip.on i{background:var(--ok)}
+.hchip.on i::after{left:13px}
+.hchip.off{color:var(--muted);background:none;border-style:dashed}
+.hchip.off span{text-decoration:line-through}
+.hchip b{font:500 11px var(--mono);color:var(--bad)}
+.hchip.off b{color:var(--muted)}
+.hchip.pending{box-shadow:0 0 0 2px var(--accent-soft);border-color:var(--accent)}
+.why.out{color:var(--bad)}
+.hardlist{display:flex;flex-direction:column;gap:6px}
+.hardlist .ev{font-size:12px;color:var(--muted);border-left:2px solid var(--rule);padding-left:8px;margin-top:2px}
 .expr{font:12.5px var(--mono);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .expr .c{background:var(--paper-2);border:1px solid var(--rule);border-radius:4px;padding:2px 7px}
 .expr .op{color:var(--accent);font-weight:500}

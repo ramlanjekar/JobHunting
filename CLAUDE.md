@@ -5,8 +5,9 @@ deterministic work; Claude does judgment (fit, CV intake, answer drafting).
 
 ## Commands
 - `npm run scan -- --profile <name>` (`--dry-run`, `--company <name>`, `--source ats|sites|boards`, `--why`): read
-  the person's company boards, Job Sites searches and job boards (`profiles/<name>/search/*.yml`), filter with
-  their `search.yml`, add new matches to `data/profiles/<name>/pipeline-india.tsv` / `pipeline-world.tsv`.
+  the person's company boards, Job Sites searches and job boards (`profiles/<name>/search/*.yml`), keep the jobs
+  whose title passes their `search.yml` `title`, add new ones to `data/profiles/<name>/pipeline-india.tsv` /
+  `pipeline-world.tsv`. Nothing else is dropped at scan time (2026-12-11).
   Prints the time each source took. Installs JobSpy (`npm run setup:python`) by itself when it is missing.
 - Per person: settings in `profiles/<name>/search/` (search, companies, job-sites, boards, lists) and data in
   `data/profiles/<name>/` (job lists, applications, scan runs, activity, dashboard notes). Shared technical
@@ -47,12 +48,15 @@ deterministic work; Claude does judgment (fit, CV intake, answer drafting).
   agents' notes in `suggestions.md`.
 
 ## Filters
-- Hard filters, checked by code: the person's `search/search.yml` (scan) and `search/lists.yml` basic/advanced rules
-  (dashboard lists).
+- Hard filters, checked by code. Scan: only the title (`search.yml` `title`). Dashboard, each time it builds the
+  lists (`src/lib/hardfilters.mjs`, 2026-12-11): `search.yml` location, salary floor, posting age, fake postings
+  (`fakefilter.mjs`) and the description rules (`jd-rules.mjs`, verdicts cached in `data/jd-verdicts.json`). Each can
+  be switched off on a Jobs page ("Refresh list" applies it; saved in `search.yml` `filters_off`); a failing job
+  shows in "Filtered out" with the reason and its evidence sentence. Then `search/lists.yml` basic/advanced rules.
   Basic (2026-12-08): listed salary at least 18 LPA by the top of the range, no salary kept. Advanced: no
   "java" or "women" as a whole word in the title.
-- Description rules (`src/lib/jd-rules.mjs`, 2026-12-11, not wired in yet): drop a job only when its text firmly requires
-  what the person can't meet: 2+ years of experience, another language (or the description is in one), no visa
+- Description rules (`src/lib/jd-rules.mjs`, 2026-12-11, applied on the dashboard via `hardfilters.mjs`): drop a job only when its text firmly requires
+  what the person can't meet: 3+ years of experience, another language (or the description is in one), no visa
   sponsorship abroad, immediate joining, part-time, or remote only from another country. Soft wording, soft
   headings, alternatives and other roles keep the job: a good job must never be dropped, a bad one may slip
   through. `test/jd-rules.test.mjs` holds 192 adversarial cases that must stay kept.

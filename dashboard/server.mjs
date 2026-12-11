@@ -18,8 +18,9 @@ import { fitScores as storedFits, needsScore } from '../src/lib/fit.mjs';
 // it still shows, and the button scores it again.
 const fitScores = (profile) => new Proxy(storedFits(profile), { get: (o, url) => (o[url] && needsScore(o[url], url) ? { ...o[url], stale: true } : o[url]) });
 import * as scorer from './lib/score.mjs';
-import { loadLists, saveLists, enrich, classify, FIELDS, OPS } from './lib/lists.mjs';
-import { searchConfig, saveSearchConfig, sources, toggleSource, addCompany, setCandidate } from './lib/configs.mjs';
+import { loadLists, saveLists, listJobs, FIELDS, OPS } from './lib/lists.mjs';
+import { searchConfig, saveSearchConfig, sources, toggleSource, addCompany, setCandidate, filtersOffNow, saveFiltersOff } from './lib/configs.mjs';
+import { HARD_FILTERS } from '../src/lib/hardfilters.mjs';
 import { runScan, stopScan, scanState, startAutoScan } from './lib/scan.mjs';
 import * as runner from './lib/runner.mjs';
 
@@ -68,7 +69,7 @@ function bootstrap() {
     .filter((a) => !profile || !a.profile || a.profile === profile)
     .map((a) => ({ ...a, region: regionByUrl[a.url] || (regionOf({ location: a.location, source: '' }) === 'india' ? 'india' : 'world'), pipelineId: pipeline.find((r) => r.url === a.url)?.id || null }));
   const appByUrl = Object.fromEntries(apps.map((a) => [a.url, a]));
-  const jobs = classify(pipeline.map((r) => enrich(r, fits[r.url])), lists).map((j) => {
+  const jobs = listJobs(pipeline, { profile, fits, lists }).map((j) => {
     const app = appByUrl[j.url];
     const qi = activeByJob[j.id];
     const view = j.status === 'skipped' ? 'skipped' : qi ? 'queued' : app && !['Evaluated', 'SoftFailed'].includes(app.status) ? 'applied' : app ? 'evaluated' : 'new';
@@ -78,7 +79,7 @@ function bootstrap() {
   return {
     today: today(), settings: st, profile, profiles: listProfiles(), states: STATES,
     jobs, apps, runs: readTsv('runs').reverse(), scan: { running: scan.running, lines: scan.lines.slice(-200), last: scan.last },
-    lists, fields: FIELDS, ops: OPS, search: searchConfig(), sources: sources(scan.last),
+    lists, fields: FIELDS, ops: OPS, search: searchConfig(), hardFilters: HARD_FILTERS, filtersOff: filtersOffNow(), sources: sources(scan.last),
     queue: q, window: runner.windowInfo(), activity: activity(300), profileInfo: profileInfo(profile), scoring: scorer.state(),
   };
 }
@@ -198,9 +199,17 @@ const ROUTES = {
   'POST /api/lists': (lists) => { const out = saveLists(lists); log('you', 'Saved region list rules (lists.yml)'); changed('lists'); return out; },
   'POST /api/lists/preview': (lists) => {
     const fits = fitScores(settings().profile);
-    const jobs = classify(readTsv('pipeline').filter((r) => r.status !== 'skipped').map((r) => enrich(r, fits[r.url])), { india: lists.india, world: lists.world });
+    const jobs = listJobs(readTsv('pipeline').filter((r) => r.status !== 'skipped'), { profile: settings().profile, fits, lists: { india: lists.india, world: lists.world } });
     const c = (r) => ({ basic: jobs.filter((j) => j.region === r && j.inBasic).length, advanced: jobs.filter((j) => j.region === r && j.inAdvanced).length, total: jobs.filter((j) => j.region === r).length });
     return { india: c('india'), world: c('world') };
+  },
+  // Hard filters switched on or off from the Jobs page; the page reloads its lists with them ("Refresh list").
+  'POST /api/filters/hard': ({ off }) => {
+    const out = saveFiltersOff([].concat(off || []).map(String));
+    const names = (keys) => keys.map((k) => HARD_FILTERS.find((f) => f.key === k)?.label || k).join(', ');
+    log('you', out.length ? `Hard filters switched off: ${names(out)}` : 'All hard filters on');
+    changed('lists');
+    return { off: out };
   },
   'POST /api/search': (cfg) => { const out = saveSearchConfig(cfg); log('you', 'Saved scan filters (search.yml)'); changed('search'); return out; },
 
