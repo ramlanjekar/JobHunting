@@ -96,6 +96,33 @@ Then propose the edits in one table and write them once confirmed:
 | `profiles/<name>/search/boards.yml` | Internshala `searches: [{keyword}]`, Wellfound `roles` / `locations` / `remote`, Hacker News `enabled` |
 | `profiles/<name>/search/lists.yml` | the `salary_lpa` value in each region's (`india`, `world`) basic rule |
 
+**Then tell them how jobs are filtered** (they must know this before the first scan), in plain words:
+
+> The scan keeps every job whose **title** matches what you look for, and nothing else is thrown away
+> then. Everything else is checked by the dashboard each time it shows the list, so you can switch a
+> filter off and get those jobs back without scanning again. These are the **hard filters**:
+>
+> | Group | Filter | Drops a job when |
+> |---|---|---|
+> | Search rules | Location, Salary floor, Posting age | it is outside your places, posts a salary below your floor, or is older than `max_posting_age_days` |
+> | Postings | Fake or junk posting | it asks for a fee, is an "open application", or is junk |
+> | Description rules | Years of experience | it firmly asks 3+ years (4+ when it hedges); 0-2 or "2+" years is kept |
+> | | No visa sponsorship | a job abroad says it won't sponsor |
+> | | Other language | it requires another language, or is written in one |
+> | | Immediate joiners | it wants immediate joiners only, or a notice period of 30 days or less |
+> | | Part-time or gig | it is not a full-time job |
+> | | Remote, not from India | it is remote only for people in another country |
+>
+> Description rules only drop a job when the text is firm: when in doubt the job stays. A job that fails
+> any filter that is on leaves both lists and shows under **Filtered out**, with the reason and the
+> sentence it came from.
+
+Check one thing: the years rule is set for someone with 0-2 full-time years
+(`CANDIDATE` in `src/lib/jd-rules.mjs`, shared by every profile). If this person has 3 or more
+full-time years, say it would hide jobs they can take, and offer to switch **Years of experience** off
+for them (`filters_off: [experience]` in their `search.yml`) until the rule reads their profile.
+Ask whether they want any other filter off from the start; most people keep all on.
+
 ## Step 5: What the fit score should know
 
 The fit score (dashboard **Apply soft filtering**, `npm run score -- --profile <name>`) rates each job
@@ -240,7 +267,24 @@ npm run scan -- --profile <name>    # find jobs (1-2 min) → data/profiles/<nam
 npm run dashboard                   # http://localhost:4310
 ```
 
-- On the dashboard open **India** or **Rest of world** and press **Apply soft filtering**: each job
-  gets a 0-100 fit score. Sort by fit; hover a score to see its three parts and problems found.
+Then walk them through the dashboard once, in this order:
+
+1. **India** / **Rest of world** pages. Each has tabs: **Basic list** (all hard filters that are on +
+   the basic rule), **Advanced list** (the Basic list narrowed by the advanced rule: the short list),
+   **In queue / applied**, **Skipped**, and **Filtered out** (every job a filter or the basic rule
+   removed, with why). Click a job to see its description and the filters it fails.
+2. The **Filters** card at the top of those pages: one switch per hard filter, each showing how many
+   jobs it catches. Flip switches, look at the preview (Basic X → Y · Advanced X → Y), then press
+   **↻ Refresh list** to apply. **Discard** undoes the switches. The choice is saved in `search.yml`
+   (`filters_off`) and holds for later scans.
+3. The **Filters** page (left menu): each region's **basic** and **advanced** rules (salary, words in
+   the title, ...). **Save filters** applies them at once, no rescan. Advanced rules only change the
+   Advanced list; to remove a job from the Basic list too, put the rule in the basic rule. "does not
+   contain" matches part of a word ("java" also hits "JavaScript"); "does not have the word" matches
+   whole words. India and rest of world have their own rules.
+4. **Apply soft filtering** on a list: each job it shows gets a 0-100 fit score. Sort by fit; hover a
+   score to see its three parts and the problems found. Scores are kept by job link, so a rescan
+   doesn't redo them.
+
 - To change preferences later: "redo my soft filters". To track more companies: "add companies to
   track".
