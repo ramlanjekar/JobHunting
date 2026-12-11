@@ -24,6 +24,7 @@ import { readTsv, appendTsv, nextId, today, fmtSalary, useProfile } from './lib/
 import { resolveProfileName } from './lib/profile.mjs';
 import { searchConfig, companiesFor, jobSitesConfig, boardsConfig, scanSettings, searchRel } from './lib/settings.mjs';
 import { saveJd, readJd } from './lib/jd.mjs';
+import { fakeCheck } from './lib/fakefilter.mjs';
 
 const args = process.argv.slice(2);
 const flag = (f) => args.includes(f);
@@ -120,11 +121,14 @@ const sitesRun = !runSites
     });
 
 let boardCounts = {};
+let boardNotes = [];
 const boardsRun = !runBoards
   ? Promise.resolve([])
   : timed('boards', async () => {
-      const res = await boards.fetchAll(boardsCfg, opt('--boards')?.split(','));
+      const keep = (j) => titleOk(j.title).ok && locationOk(j).ok;
+      const res = await boards.fetchAll(boardsCfg, opt('--boards')?.split(','), { keep });
       boardCounts = res.counts;
+      boardNotes = res.notes || [];
       for (const [b, t] of Object.entries(res.timing || {})) addTime(b, t.unit, t.ms, t.units);
       errors.push(...res.errors);
       return res.jobs;
@@ -138,7 +142,7 @@ const droppedSamples = [];
 const matched = [];
 for (const job of all) {
   let verdict = { ok: true };
-  for (const check of [(j) => titleOk(j.title), locationOk, salaryOk, ageOk]) {
+  for (const check of [(j) => titleOk(j.title), locationOk, salaryOk, ageOk, fakeCheck]) {
     verdict = check(job);
     if (!verdict.ok) break;
   }
@@ -211,6 +215,7 @@ const bySource = all.reduce((m, j) => ((m[j.source] = (m[j.source] || 0) + 1), m
 console.log(`\nProfile: ${profile}`);
 console.log(`Scanned ${targets.length} companies${runSites ? ` + ${(sitesCfg.searches || []).length} Job Sites searches` : ''}${runBoards ? ` + ${Object.keys(boardCounts).length} boards` : ''}, ${all.length} jobs.`);
 if (runBoards) console.log(`Boards: ${Object.entries(boardCounts).map(([k, v]) => `${k} ${v}`).join(', ') || 'none enabled'}`);
+for (const n of boardNotes) console.log(`  ${n}`);
 if (runSites) console.log(`Job Sites: ${Object.entries(siteCounts).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
 console.log(`Time: ${Object.entries(timings).map(([k, v]) => `${k} ${v}`).join(', ')}`);
 // "greenhouse 36 companies, 0.4s each" etc.: how long one unit of each source takes to answer.

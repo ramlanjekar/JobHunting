@@ -11,6 +11,12 @@ deterministic work; Claude does judgment (fit, CV intake, answer drafting).
 - Per person: settings in `profiles/<name>/search/` (search, companies, job-sites, boards, lists) and data in
   `data/profiles/<name>/` (job lists, applications, scan runs, activity, dashboard notes). Shared technical
   settings: `config/scan-settings.yml` (retries, pacing, page limits, currency), `config/job-sites.yml`, `config/scoring.yml`.
+- Dated sources (boards.yml `aihawk`, `instahyre`, `landed`, 2026-12-10): only jobs with a confirmed posting date in the
+  last `max_age_days` and an apply link. AIHawk (Hugging Face dataset, India + non-US-only remote) gets each job's real
+  date from the employer's site (`src/lib/realdate.mjs`, cache `data/realdate-cache.json`; Workday is skipped: its
+  Cloudflare check is never passed); Instahyre dates a job by the first scan that sees its new id
+  (`data/instahyre-state.json`); Landed's own dates are accurate and its pages give the employer's link. Every
+  scanned job also goes through `src/lib/fakefilter.mjs` (plain rules: fee demands, open applications, junk).
 - Regions: `india` and `world` (rest of world). "Job Sites" = keyword search on Indeed, Naukri, LinkedIn, powered
   by JobSpy (source ids stay `jobspy:<site>`).
 - `npm run tracker -- pipeline | skip <ids> | track <id> [State] | status <id> <State> --note ".." | stats`

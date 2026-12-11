@@ -1,7 +1,8 @@
-# Python side of `npm run scan` (JobSpy job-site scraping). Installed into .venv by `npm run setup:python`.
+# Python side of `npm run scan`: JobSpy job-site scraping, and duckdb to read the AIHawk dataset (parquet). Installed into .venv by `npm run setup:python`.
 # Pinned to the versions tested with scripts/jobspy_fetch.py on 2026-12-08.
 python-jobspy==1.5.0
 beautifulsoup4==4.15.0
+duckdb==2.0.1
 curl-cffi==0.17.0
 markdownify==1.2.4
 numpy==2.5.5

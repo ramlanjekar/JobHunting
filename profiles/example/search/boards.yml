@@ -10,3 +10,28 @@ wellfound:
   roles: [ai-engineer]      # slugs from wellfound.com/role/<slug>
   locations: [india]        # slugs from wellfound.com/location/<slug>
   remote: true              # also the remote page of each role
+
+# --- Sources with a confirmed posting date and an apply link (2026-12-10) ---
+# Each returns only jobs really posted in the last max_age_days and with a link to apply.
+
+# AIHawk dataset (Hugging Face feder-cr/jobs): India jobs and remote jobs abroad (not US-only).
+# Its own date is often the day it first saw the job, so each job's real date is looked up on the
+# employer's site; no real date found = left out (Workday jobs always: Workday blocks the lookups).
+# First scan downloads ~1.3 GB for 14 days (a few minutes) and looks up ~30k dates (~25 min);
+# found dates are kept, so later scans only look up new jobs.
+aihawk:
+  enabled: true
+  max_age_days: 14
+
+# Instahyre (India). Its feed has no dates: a job is dated the day a scan first sees a new job id.
+# The first scan only records where ids stand. Its job text is not readable (Cloudflare); the
+# description holds the listed skills. Applying happens on Instahyre (signed in, by you).
+instahyre:
+  enabled: true
+  max_age_days: 14
+
+# Landed lists (landedjobs on GitHub): dated lists of tech jobs; the URL is the employer's posting.
+landed:
+  enabled: true
+  max_age_days: 14
+  lists: [india-tech, software-engineer, ai-engineer, machine-learning-engineer, llm-engineer, data-scientist, applied-scientist-and-research-engineer, new-grad-and-entry-level-tech, remote-tech]

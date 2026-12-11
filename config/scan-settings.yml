@@ -20,6 +20,17 @@ boards:
   wellfound:
     max_pages: 12       # searches had 4-11 pages
     page_delay_ms: 1500 # 0.3s was not blocked either; 1.5s is polite
+  # AIHawk dataset: real-date lookups on employers' sites (src/lib/realdate.mjs), measured 2026-12-10:
+  # 34k India jobs (14 days) took 23 min at 48 workers / 2 per site; later scans reuse found dates.
+  aihawk:
+    date_check_seconds: 1800  # stop looking up dates after this long (jobs left undated are left out)
+    workers: 48               # lookups in flight over all sites
+    per_host: 2               # lookups in flight per website (more gets 429s from builtin.com and others)
+  instahyre:
+    max_pages: 30         # 35 jobs per page; new jobs show on the first few pages
+    page_delay_ms: 2000   # ~25 quick requests trigger a 429; 1.5s was enough on 2026-12-10
+  landed:
+    page_delay_ms: 300    # landed.jobs page reads (one per job that passes the title rules)
 
 # Rough conversion rates to INR for the salary rules (update occasionally).
 fx_to_inr: { USD: 88, EUR: 100, GBP: 117, CAD: 63, AUD: 58, SGD: 68, CHF: 110, INR: 1 }
