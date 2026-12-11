@@ -1,0 +1,1761 @@
+{
+ "keep": [
+  {
+   "rule": "experience",
+   "text": "Software Engineer I (SDE-1) and Software Engineer II (SDE-2) roles open. SDE-2 requires 3+ years of experience. SDE-1 requires a B.Tech degree.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "multi-level, junior level states no years | rule said: asks 3+ years (candidate 0, tolerance 1) [SDE-2 requires 3+ years of experience.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Senior Engineer: 6+ years of experience. Junior Engineer: Bachelor degree and strong fundamentals. We are hiring both.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "senior variant years, junior variant none | rule said: asks 6+ years (candidate 0, tolerance 1) [Senior Engineer: 6+ years of experience.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Minimum 2 years of experience (internships count).",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "internships count towards years | rule said: asks 2+ years (candidate 0, tolerance 1) [Minimum 2 years of experience (internships count).]"
+  },
+  {
+   "rule": "experience",
+   "text": "Experience: 2 years of relevant experience, including internships and academic projects.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "includes internships | rule said: asks 2+ years (candidate 0, tolerance 1) [Experience: 2 years of relevant experience, including internships and academic proje"
+  },
+  {
+   "rule": "experience",
+   "text": "You have 2+ years of Python experience, whether professional, open source or academic.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "academic counts | rule said: asks 2+ years (candidate 0, tolerance 1) [You have 2+ years of Python experience, whether professional, open source or academic.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Strong candidates with less than the listed experience are encouraged to apply. Requires 3+ years of experience in backend development.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "explicit leniency sentence | rule said: asks 3+ years (candidate 0, tolerance 1) [Requires 3+ years of experience in backend development.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Requirements: 3+ years of experience is typical for this role, but we hire on skill, not years.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "hedged typical | rule said: asks 3+ years (candidate 0, tolerance 1) [Requirements: 3+ years of experience is typical for this role, but we hire on skill, not y"
+  },
+  {
+   "rule": "experience",
+   "text": "Must have at least 2 years of hands-on experience with Python, or a Master's degree in lieu of experience.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "degree substitutes experience | rule said: asks 2+ years (candidate 0, tolerance 1) [Must have at least 2 years of hands-on experience with Python, or a Master'"
+  },
+  {
+   "rule": "experience",
+   "text": "Looking for 3+ years of Python experience OR a strong GitHub portfolio.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "OR portfolio | rule said: asks 3+ years (candidate 0, tolerance 1) [Looking for 3+ years of Python experience OR a strong GitHub portfolio.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Our CTO has over 15 years of industry experience and will mentor you.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "mentor experience | rule said: asks 15+ years (candidate 0, tolerance 1) [Our CTO has over 15 years of industry experience and will mentor you.]"
+  },
+  {
+   "rule": "experience",
+   "text": "You will work under engineers with 7+ years of experience who mentor you daily.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "mentors | rule said: asks 7+ years (candidate 0, tolerance 1) [You will work under engineers with 7+ years of experience who mentor you daily.]"
+  },
+  {
+   "rule": "experience",
+   "text": "The ideal candidate has 3 years of professional experience; we also have openings for trainees.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "trainees (not in FRESHER_OK) | rule said: asks 3+ years (candidate 0, tolerance 1) [The ideal candidate has 3 years of professional experience; we also have ope"
+  },
+  {
+   "rule": "experience",
+   "text": "Experience required: 2 years for part of the stack (frontend) and none for backend.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "one stack none | rule said: asks 2+ years (candidate 0, tolerance 1) [Experience required: 2 years for part of the stack (frontend) and none for backend.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Years of experience: 2+ (open to 0+ with exceptional projects)",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "\"0+ with\" - FRESHER has 0+ years | rule said: asks 2+ years (candidate 0, tolerance 1) [Years of experience: 2+ (open to 0+ with exceptional projects)]"
+  },
+  {
+   "rule": "experience",
+   "text": "Minimum qualifications: BS in CS or related field, or 2 years of equivalent work experience.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "2 years equivalent to degree | rule said: asks 2+ years (candidate 0, tolerance 1) [Minimum qualifications: BS in CS or related field, or 2 years of equivalent "
+  },
+  {
+   "rule": "experience",
+   "text": "Minimum 2 years of experience in lieu of a bachelor's degree.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "years replace degree | rule said: asks 2+ years (candidate 0, tolerance 1) [Minimum 2 years of experience in lieu of a bachelor's degree.]"
+  },
+  {
+   "rule": "experience",
+   "text": "High school diploma plus 4 years of experience, or a Bachelor's degree.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "degree alternative | rule said: asks 4+ years (candidate 0, tolerance 1) [High school diploma plus 4 years of experience, or a Bachelor's degree.]"
+  },
+  {
+   "rule": "experience",
+   "text": "4+ years of experience with Java OR a degree from a top university and strong coding skills.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: asks 4+ years (candidate 0, tolerance 1) [4+ years of experience with Java OR a degree from a top university and strong coding skills.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Associate Software Engineer. We expect 2 to 3 years of exposure to coding, coursework counts.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "coursework counts | rule said: asks 2+ years (candidate 0, tolerance 1) [We expect 2 to 3 years of exposure to coding, coursework counts.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Experience with Docker for 2+ years is a nice thing; we expect only basic knowledge.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "\"nice thing\" not in PREFERRED | rule said: asks 2+ years (candidate 0, tolerance 1) [Experience with Docker for 2+ years is a nice thing; we expect only basic k"
+  },
+  {
+   "rule": "experience",
+   "text": "Experience with Kubernetes (2+ years) would be helpful.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "\"would be helpful\" | rule said: asks 2+ years (candidate 0, tolerance 1) [Experience with Kubernetes (2+ years) would be helpful.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Experience with Kubernetes (2+ years) is a big pro.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "\"a big pro\" | rule said: asks 2+ years (candidate 0, tolerance 1) [Experience with Kubernetes (2+ years) is a big pro.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Knowledge of Python. 3+ years of experience is an asset.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "\"an asset\" | rule said: asks 3+ years (candidate 0, tolerance 1) [3+ years of experience is an asset.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Additionally, 3+ years of experience in fintech is considered a differentiator.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "differentiator | rule said: asks 3+ years (candidate 0, tolerance 1) [Additionally, 3+ years of experience in fintech is considered a differentiator.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Experience with Spark for 2+ years is highly valued but not a blocker.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "valued not blocker | rule said: asks 2+ years (candidate 0, tolerance 1) [Experience with Spark for 2+ years is highly valued but not a blocker.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Experience with Go (3+ years) is welcomed, though we will train the right person.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "welcomed not \"welcome\" | rule said: asks 3+ years (candidate 0, tolerance 1) [Experience with Go (3+ years) is welcomed, though we will train the right person.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Ideal: 2 years of experience, we consider all applications.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "\"Ideal\" vs ideally | rule said: asks 2+ years (candidate 0, tolerance 1) [Ideal: 2 years of experience, we consider all applications.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Experience with microservices (3+ yrs) is appreciated.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "appreciated | rule said: asks 3+ years (candidate 0, tolerance 1) [Experience with microservices (3+ yrs) is appreciated.]"
+  },
+  {
+   "rule": "experience",
+   "text": "We would love someone with 3+ years of experience in ML, but a hungry learner works too.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "would love | rule said: asks 3+ years (candidate 0, tolerance 1) [We would love someone with 3+ years of experience in ML, but a hungry learner works too.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Requirements: Master's with 2 years of research experience, or Bachelor's with strong internships.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "research alt | rule said: asks 2+ years (candidate 0, tolerance 1) [Requirements: Master's with 2 years of research experience, or Bachelor's with strong intern"
+  },
+  {
+   "rule": "experience",
+   "text": "Requires 2 years of coding experience, which can be gained through college projects.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "gained through college | rule said: asks 2+ years (candidate 0, tolerance 1) [Requires 2 years of coding experience, which can be gained through college project"
+  },
+  {
+   "rule": "experience",
+   "text": "We expect two or more years of experience building web apps (side projects count).",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "side projects count | rule said: asks 2+ years (candidate 0, tolerance 1) [We expect two or more years of experience building web apps (side projects count).]"
+  },
+  {
+   "rule": "experience",
+   "text": "Two years of experience in software or comparable hands-on work through hackathons.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "hackathons | rule said: asks 2+ years (candidate 0, tolerance 1) [Two years of experience in software or comparable hands-on work through hackathons.]"
+  },
+  {
+   "rule": "experience",
+   "text": "About you: 2+ years working with TypeScript or deep side-project expertise.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: asks 2+ years (candidate 0, tolerance 1) [About you: 2+ years working with TypeScript or deep side-project expertise.]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "We do not sponsor visas for contractors in the US, but this role is fully remote worldwide and open to candidates in India.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "remote worldwide, no visa needed | rule said: no sponsorship / citizenship / clearance required [We do not sponsor visas for contractors in the US, but this rol"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "This is a fully remote role. We are unable to sponsor work visas, so you must already have the right to work where you are located.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "remote, work from India is legal for contractor | rule said: no sponsorship / citizenship / clearance required [We are unable to sponsor work visas, so you must"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "We cannot provide relocation or visa sponsorship for the on-site roles; this remote role is open globally.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "different role | rule said: no sponsorship / citizenship / clearance required [We cannot provide relocation or visa sponsorship for the on-site roles; this remo"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "Candidates must be authorized to work in the country where they reside; we hire as contractors via Deel in 100+ countries, no sponsorship needed.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "no sponsorship NEEDED (mentions \"no sponsorship\") | rule said: no sponsorship / citizenship / clearance required [Candidates must be authorized to work in the c"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "No need for sponsorship: we will relocate you with a work permit through our EOR.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "\"no need for sponsorship\" | rule said: no sponsorship / citizenship / clearance required [No need for sponsorship: we will relocate you with a work permit throu"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "We will not require you to relocate and offer visa-free remote work. We do not sponsor, because you work from India.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "rule said: no sponsorship / citizenship / clearance required [We do not sponsor, because you work from India.]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "We don't sponsor H-1B transfers, but we do sponsor new H-1B cap-exempt cases for exceptional hires.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "rule said: no sponsorship / citizenship / clearance required [We don't sponsor H-1B transfers, but we do sponsor new H-1B cap-exempt cases for exceptional hires"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "Employees do not need to be US citizens. We do not provide visa sponsorship but remote anywhere in APAC is fine.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "rule said: no sponsorship / citizenship / clearance required [Employees do not need to be US citizens.]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "Unfortunately we cannot offer sponsorship for UK Skilled Worker visas for this role. Applications from remote-eligible candidates across Europe and Asia are welcome.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "remote anywhere | rule said: no sponsorship / citizenship / clearance required [Unfortunately we cannot offer sponsorship for UK Skilled Worker visas for this r"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "The position is remote; employees must not need employer sponsorship to work in their country of residence, which can be any country.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "without sponsorship but any country | rule said: no sponsorship / citizenship / clearance required [The position is remote; employees must not need employer spo"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "Remote (APAC). Must be able to work without sponsorship in your location of residence.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "rule said: no sponsorship / citizenship / clearance required [Must be able to work without sponsorship in your location of residence.]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "We do not sponsor visas. Hiring remote Indian contractors under our India entity.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "India entity | rule said: no sponsorship / citizenship / clearance required [We do not sponsor visas.]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "Our company is sponsoring the OPT/CPT visa for students; we cannot sponsor H1B.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "OPT | rule said: no sponsorship / citizenship / clearance required [Our company is sponsoring the OPT/CPT visa for students; we cannot sponsor H1B.]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "This role does not sponsor visas for non-EU applicants, except for Blue Card for engineers which we do provide.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "Blue Card | rule said: no sponsorship / citizenship / clearance required [This role does not sponsor visas for non-EU applicants, except for Blue Card for engin"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "Visa sponsorship: Yes. Relocation: No. We cannot sponsor spouse visas.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "rule said: no sponsorship / citizenship / clearance required [We cannot sponsor spouse visas.]"
+  },
+  {
+   "rule": "language",
+   "text": "Our offices are in Berlin and the team speaks German and English; the working language is English.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "team speaks German | rule said: needs another language [Our offices are in Berlin and the team speaks German and English; the working language is English.]"
+  },
+  {
+   "rule": "language",
+   "text": "Spanish speakers are encouraged to apply, but English is the only requirement.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "encouraged | rule said: needs another language [Spanish speakers are encouraged to apply, but English is the only requirement.]"
+  },
+  {
+   "rule": "language",
+   "text": "French native speakers may find our client base easier; we hire on skill.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: needs another language [French native speakers may find our client base easier; we hire on skill.]"
+  },
+  {
+   "rule": "language",
+   "text": "The role supports Japanese users; you must be proficient in Python and SQL.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "proficient ... Japanese separated by clause | rule said: needs another language [The role supports Japanese users; you must be proficient in Python and SQL.]"
+  },
+  {
+   "rule": "language",
+   "text": "Fluent communication skills, a Mandarin speaking colleague will support you.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: needs another language [Fluent communication skills, a Mandarin speaking colleague will support you.]"
+  },
+  {
+   "rule": "language",
+   "text": "Working knowledge of Python, and an interest in learning German.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "interest in learning | rule said: needs another language [Working knowledge of Python, and an interest in learning German.]"
+  },
+  {
+   "rule": "language",
+   "text": "Fluent in English. German speakers, you will love our Berlin office, but you can work in English.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: needs another language [German speakers, you will love our Berlin office, but you can work in English.]"
+  },
+  {
+   "rule": "language",
+   "text": "Our product is available in French, Spanish, and German; fluent English speakers needed to write the source copy.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: needs another language [Our product is available in French, Spanish, and German; fluent English speakers needed to write the]"
+  },
+  {
+   "rule": "language",
+   "text": "Fluent English speaker required for communicating with our Japanese team.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "speaker ... Japanese | rule said: needs another language [Fluent English speaker required for communicating with our Japanese team.]"
+  },
+  {
+   "rule": "language",
+   "text": "English fluency required. Mandarin speakers will be supported by our relocation partner.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: needs another language [Mandarin speakers will be supported by our relocation partner.]"
+  },
+  {
+   "rule": "language",
+   "text": "Fluent English, writing technical docs for German customers (docs are translated by our team).",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: needs another language [Fluent English, writing technical docs for German customers (docs are translated by our team).]"
+  },
+  {
+   "rule": "language",
+   "text": "Written and spoken English; our Polish office hosts team events.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: needs another language [Written and spoken English; our Polish office hosts team events.]"
+  },
+  {
+   "rule": "language",
+   "text": "Fluent English and C1 level written communication; the German entity is the contracting party.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "C1 ... German | rule said: needs another language [Fluent English and C1 level written communication; the German entity is the contracting party.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "We would like the candidate to join within 30 days; flexible for final-year students graduating in June 2027.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "flexible | rule said: joins immediately / within 30 days [We would like the candidate to join within 30 days; flexible for final-year students graduating in J]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Job type: Full-time. Join within 15 days of offer for onboarding; start date can be negotiated.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "negotiable | rule said: joins immediately / within 30 days [Join within 15 days of offer for onboarding; start date can be negotiated.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Start date: Immediate or June 2027. Joining within 30 days if available, otherwise we can hold the offer.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [Joining within 30 days if available, otherwise we can hold the offer.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Notice period: 15-30 days, negotiable for freshers.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [Notice period: 15-30 days, negotiable for freshers.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Notice Period: 0-15 days (for freshers, joining date as per college).",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [Notice Period: 0-15 days (for freshers, joining date as per college).]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Immediate joiners only for experienced candidates. Freshers joining after graduation are eligible for campus roles.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [Immediate joiners only for experienced candidates.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Immediate joiner required for the contract role; the permanent role is flexible.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "different roles | rule said: joins immediately / within 30 days [Immediate joiner required for the contract role; the permanent role is flexible.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "We need someone to start within 30 days for the contract position. Permanent roles start in June 2027.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [We need someone to start within 30 days for the contract position.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Joining within 45 days for experienced hires; interns start on their college schedule.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [Joining within 45 days for experienced hires; interns start on their college schedule.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Immediate joiners who are serving notice can apply. Campus candidates graduating in 2027 can apply for batch 2027.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [Immediate joiners who are serving notice can apply.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Start within 30 days of offer acceptance for US onboarding; deferred start possible for graduating students.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [Start within 30 days of offer acceptance for US onboarding; deferred start possible for graduating s]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Interns: Join within 30 days of selection; full-time offers have a flexible start date.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [Interns: Join within 30 days of selection; full-time offers have a flexible start date.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Notice period: 15 days only for the Hyderabad office; Mumbai office flexible.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [Notice period: 15 days only for the Hyderabad office;]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Immediate joining required for the Pune location; remote roles open to any joining date.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [Immediate joining required for the Pune location; remote roles open to any joining date.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Looking for an immediate joiner for the 6-month internship; the full-time role opens in 2027.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [Looking for an immediate joiner for the 6-month internship; the full-time role opens in 2027.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "We are not looking for immediate joiners; we hire for the 2027 graduating batch.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "negation | rule said: joins immediately / within 30 days [We are not looking for immediate joiners; we hire for the 2027 graduating batch.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "No need to join immediately, we will wait for you.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [No need to join immediately, we will wait for you.]"
+  },
+  {
+   "rule": "part_time",
+   "text": "This is a full-time role. A part-time job is also available for students; full-time is the main track.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "part-time job mention | rule said: part-time / freelance / hourly role [A part-time job is also available for students; full-time is the main track.]"
+  },
+  {
+   "rule": "part_time",
+   "text": "This role is 30 hours per week of mentorship plus 10 hours per week of independent work (full-time, 40).",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "sum | rule said: part-time / freelance / hourly role [This role is 30 hours per week of mentorship plus 10 hours per week of independent work (full-time, ]"
+  },
+  {
+   "rule": "part_time",
+   "text": "The role is a full-time contract with a work-from-home option; this role is not freelance.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "not freelance | rule said: part-time / freelance / hourly role [The role is a full-time contract with a work-from-home option; this role is not freelance.]"
+  },
+  {
+   "rule": "part_time",
+   "text": "Employment type: Contract, part-time possible; full-time preferred.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: part-time / freelance / hourly role [Employment type: Contract, part-time possible; full-time preferred.]"
+  },
+  {
+   "rule": "part_time",
+   "text": "The role is a freelance-to-full-time position.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "freelance to FT | rule said: part-time / freelance / hourly role [The role is a freelance-to-full-time position.]"
+  },
+  {
+   "rule": "part_time",
+   "text": "This position is a freelance trial for 1 month then converted into full-time.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "trial | rule said: part-time / freelance / hourly role [This position is a freelance trial for 1 month then converted into full-time.]"
+  },
+  {
+   "rule": "part_time",
+   "text": "The role is a part-time/full-time hybrid.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "\"part-time/full-time\" | rule said: part-time / freelance / hourly role [The role is a part-time/full-time hybrid.]"
+  },
+  {
+   "rule": "part_time",
+   "text": "This is a role in our hourly newsletter team; salaried full-time.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "\"the role is\" hmm | rule said: part-time / freelance / hourly role [This is a role in our hourly newsletter team; salaried full-time.]"
+  },
+  {
+   "rule": "part_time",
+   "text": "This role is a full-time position (a part-time job alternative exists for locals).",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: part-time / freelance / hourly role [This role is a full-time position (a part-time job alternative exists for locals).]"
+  },
+  {
+   "rule": "part_time",
+   "text": "Software Engineer (Remote) - this position is freelance friendly with full-time salary.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: part-time / freelance / hourly role [Software Engineer (Remote) - this position is freelance friendly with full-time salary.]"
+  },
+  {
+   "rule": "part_time",
+   "text": "Freelance experience is valued. This is a full-time salaried role.",
+   "title": "Full-Stack Engineer (freelance-friendly culture)",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: part-time / freelance in title [Full-Stack Engineer (freelance-friendly culture)]"
+  },
+  {
+   "rule": "part_time",
+   "text": "Salaried, permanent position.",
+   "title": "Engineer, Freelance Marketplace Platform",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "title word \"Freelance Platform Engineer\" company is a freelance marketplace | rule said: part-time / freelance in title [Engineer, Freelance Marketplace Platfor"
+  },
+  {
+   "rule": "part_time",
+   "text": "Salaried, permanent position.",
+   "title": "Data Engineer - Hourly Batch Pipelines",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "title \"Hourly Data pipeline engineer\" (pipeline hourly jobs) | rule said: part-time / freelance in title [Data Engineer - Hourly Batch Pipelines]"
+  },
+  {
+   "rule": "part_time",
+   "text": "Salaried full-time role.",
+   "title": "Software Engineer - Gig Workers Platform",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "title \"Software Engineer - Gig Workers Platform\" | rule said: part-time / freelance in title [Software Engineer - Gig Workers Platform]"
+  },
+  {
+   "rule": "remote_only_abroad",
+   "text": "Hiring in: United States (Remote) and Asia. Must be based in Asia for this requisition.",
+   "title": "",
+   "location": "Remote (US)",
+   "region": "india",
+   "workplace": "remote",
+   "why": "rule said: location says remote only there [Remote (US)]"
+  },
+  {
+   "rule": "remote_only_abroad",
+   "text": "Must be based in the EU or the UK; or willing to relocate to the Netherlands with visa support provided.",
+   "title": "",
+   "location": "Remote",
+   "region": "india",
+   "workplace": "remote",
+   "why": "relocate w/ visa support | rule said: must live in another country [Must be based in the EU or the UK; or willing to relocate to the Netherlands with visa suppo"
+  },
+  {
+   "rule": "remote_only_abroad",
+   "text": "Candidates must reside in Europe or be willing to relocate to Berlin with relocation package and visa.",
+   "title": "",
+   "location": "Remote",
+   "region": "india",
+   "workplace": "remote",
+   "why": "relocation | rule said: must live in another country [Candidates must reside in Europe or be willing to relocate to Berlin with relocation package and vis]"
+  },
+  {
+   "rule": "remote_only_abroad",
+   "text": "Remote (Ireland) or relocate to Dublin with visa support.",
+   "title": "",
+   "location": "Remote (Ireland)",
+   "region": "india",
+   "workplace": "remote",
+   "why": "rule said: location says remote only there [Remote (Ireland)]"
+  },
+  {
+   "rule": "remote_only_abroad",
+   "text": "Remote (Nordics only for employees; contractors worldwide).",
+   "title": "",
+   "location": "Remote (Nordics)",
+   "region": "india",
+   "workplace": "remote",
+   "why": "rule said: location says remote only there [Remote (Nordics)]"
+  },
+  {
+   "rule": "remote_only_abroad",
+   "text": "You must live in Canada or work from our Bangalore office.",
+   "title": "",
+   "location": "Remote",
+   "region": "india",
+   "workplace": "remote",
+   "why": "rule said: must live in another country [You must live in Canada or work from our Bangalore office.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Experience: 6 months - 2 years. Join our team of junior developers.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "colon + months range | rule said: asks 2+ years [Experience: 6 months - 2 years.]"
+  },
+  {
+   "rule": "experience",
+   "text": "You have 4 years of Python experience from school and hobby projects, or professional work.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: asks 4+ years [You have 4 years of Python experience from school and hobby projects, or professional work]"
+  },
+  {
+   "rule": "experience",
+   "text": "Experience – 2+ yrs preferable",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "preferable not in SOFT? | rule said: asks 2+ years [Experience – 2+ yrs preferable]"
+  },
+  {
+   "rule": "experience",
+   "text": "At least 2 years of experience is expected from mid-level hires; for the Associate position, 6 months is enough.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: asks 2+ years [At least 2 years of experience is expected from mid-level hires; for the Associate positio]"
+  },
+  {
+   "rule": "experience",
+   "text": "Looking for people with 2+ years of experience. If you are a recent B.Tech graduate and love to code, please still reach out!",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "recent B.Tech graduate (not \"recent graduates\") | rule said: asks 2+ years [Looking for people with 2+ years of experience.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Minimum 2 years of experience. Candidates in their last semester are welcome to apply for a deferred joining.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "last semester | rule said: asks 2+ years [Minimum 2 years of experience.]"
+  },
+  {
+   "rule": "experience",
+   "text": "2 years experience required but not strictly; we hire for attitude.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "not strictly | rule said: asks 2+ years [2 years experience required but not strictly; we hire for attitude.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Prior experience of 2+ years in sales is great but not essential.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "\"great but not essential\" | rule said: asks 2+ years [Prior experience of 2+ years in sales is great but not essential.]"
+  },
+  {
+   "rule": "experience",
+   "text": "We value 3+ years of experience in cloud. However, it is not a dealbreaker.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "dealbreaker | rule said: asks 3+ years [We value 3+ years of experience in cloud.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Requires 3+ years of experience; exceptions can be made for strong candidates.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "exceptions can be made | rule said: asks 3+ years [Requires 3+ years of experience; exceptions can be made for strong candidates.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Ideally 3 years of experience; we hire for potential.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "ideally 3 | rule said: asks 3+ years (hedged posting, limit 2) [Ideally 3 years of experience; we hire for potential.]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "We do not sponsor visas for interns. Full-time hires get full relocation and visa sponsorship.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "rule said: no sponsorship / citizenship / clearance required [We do not sponsor visas for interns.]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "We will not sponsor candidates who do not meet our basic qualifications; we sponsor all other qualified hires.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "rule said: no sponsorship / citizenship / clearance required [We will not sponsor candidates who do not meet our basic qualifications; we sponsor all ot]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "You will not have to worry about sponsorship; our immigration team files the Skilled Worker visa for you.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "rule said: no sponsorship / citizenship / clearance required [You will not have to worry about sponsorship; our immigration team files the Skilled Worke]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "No sponsorship fees: the company pays for your visa application.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "\"No sponsorship fees\" | rule said: no sponsorship / citizenship / clearance required [No sponsorship fees: the company pays for your visa application.]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "Employees do not bear the cost of visa sponsorship; the company handles it.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "rule said: no sponsorship / citizenship / clearance required [Employees do not bear the cost of visa sponsorship; the company handles it.]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "This position is not eligible for visa sponsorship if you are applying from within the US, but we do relocate international candidates under J-1.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "rule said: no sponsorship / citizenship / clearance required [This position is not eligible for visa sponsorship if you are applying from within the US,]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "Remote (Germany). No sponsorship for the U.S. entity; our German entity hires EU talent and sponsors Blue Card.",
+   "title": "",
+   "location": "Germany",
+   "region": "world",
+   "workplace": "onsite",
+   "why": "rule said: no sponsorship / citizenship / clearance required [No sponsorship for the U.S. entity; our German entity hires EU talent and sponsors Blue Ca]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "We cannot sponsor visas, but our sister company in Bangalore hires directly.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "India but \"sister company in Bangalore\" w/ \"hires\" - WORKS_FROM_INDIA sentence needs India + hire: ok control (keep?) | rule said: no sponsorship / citizenship "
+  },
+  {
+   "rule": "sponsorship",
+   "text": "Candidates must be US citizens, or Indian nationals working remotely through our Pune partner.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "rule said: no sponsorship / citizenship / clearance required [Candidates must be US citizens, or Indian nationals working remotely through our Pune part]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "Must be a U.S. citizen to work on the DoD team; other teams are open to international hires on H-1B.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "rule said: no sponsorship / citizenship / clearance required [Must be a U.S. citizen to work on the DoD team; other teams are open to international hire]"
+  },
+  {
+   "rule": "language",
+   "text": "Proficiency in graph algorithms (Dijkstra, Hungarian algorithm) is required.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "Hungarian algorithm | rule said: needs another language [Proficiency in graph algorithms (Dijkstra, Hungarian algorithm) is required.]"
+  },
+  {
+   "rule": "language",
+   "text": "Proficient in React; you will polish UI details and ship fast.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "polish verb | rule said: needs another language [Proficient in React; you will polish UI details and ship fast.]"
+  },
+  {
+   "rule": "language",
+   "text": "Proficiency in SQL and compliance with the Chinese wall policy for investment bank data.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "Chinese wall | rule said: needs another language [Proficiency in SQL and compliance with the Chinese wall policy for investment bank data.]"
+  },
+  {
+   "rule": "language",
+   "text": "Proficiency in Java and a native Spanish-language NLP dataset is provided; you only need English.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "dataset | rule said: needs another language [Proficiency in Java and a native Spanish-language NLP dataset is provided; you only need E]"
+  },
+  {
+   "rule": "language",
+   "text": "We expect proficiency in tokenizing text, including Chinese and Japanese segmentation libraries (e.g., Jieba).",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "proficiency ... Chinese ... libs | rule said: needs another language [We expect proficiency in tokenizing text, including Chinese and Japanese segmentation libr"
+  },
+  {
+   "rule": "language",
+   "text": "Experience with multilingual NLP, e.g., German or French tokenization; you must be proficient in Python.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: needs another language [Experience with multilingual NLP, e.g., German or French tokenization; you must be profici]"
+  },
+  {
+   "rule": "language",
+   "text": "Proficiency in building localization pipelines for Arabic, Hebrew (RTL) and Thai scripts.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "RTL pipelines | rule said: needs another language [Proficiency in building localization pipelines for Arabic, Hebrew (RTL) and Thai scripts.]"
+  },
+  {
+   "rule": "language",
+   "text": "Fluency with unicode and text encodings such as Turkish dotless i and German eszett handling is required.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: needs another language [Fluency with unicode and text encodings such as Turkish dotless i and German eszett handli]"
+  },
+  {
+   "rule": "joiner",
+   "text": "You will join our daily standup and start shipping in 7 days.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [You will join our daily standup and start shipping in 7 days.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "During onboarding you will join the Slack channels within 7 days and start your first PR within 15 days.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [During onboarding you will join the Slack channels within 7 days and start your first PR w]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Notice period: 30 days (standard for all our new hires).",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "notice: 30 days standard | rule said: joins immediately / within 30 days [Notice period: 30 days (standard for all our new hires).]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Notice period: 30 days. This is our policy once you accept the offer.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [Notice period: 30 days.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Candidates who can join by June 2027 or immediate joiners can apply.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "immediate joiners ... can apply | rule said: joins immediately / within 30 days [Candidates who can join by June 2027 or immediate joiners can apply.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Our probation lasts 6 months; you can join in 30 days, in 60 days or even 90 days.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [Our probation lasts 6 months; you can join in 30 days, in 60 days or even 90 days.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Join within 30 days of the next cycle starting in July 2027.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [Join within 30 days of the next cycle starting in July 2027.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Candidates who start the take-home within 7 days of the invite move forward.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: joins immediately / within 30 days [Candidates who start the take-home within 7 days of the invite move forward.]"
+  },
+  {
+   "rule": "part_time",
+   "text": "Our platform enables gig work for millions of delivery partners. Full benefits for our salaried engineers.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "gig work | rule said: part-time / freelance / hourly role [Our platform enables gig work for millions of delivery partners.]"
+  },
+  {
+   "rule": "part_time",
+   "text": "You will spend about 4 hours per week mentoring juniors, and the rest on development.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "4 hours per week | rule said: part-time / freelance / hourly role [You will spend about 4 hours per week mentoring juniors, and the rest on development.]"
+  },
+  {
+   "rule": "part_time",
+   "text": "Your work involves 2 hours per day of pair programming; full day 9-6.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "2 hours per day | rule said: part-time / freelance / hourly role [Your work involves 2 hours per day of pair programming; full day 9-6.]"
+  },
+  {
+   "rule": "part_time",
+   "text": "You will work 5 hours per day on feature development and 3 hours per day on maintenance.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "5 hrs per day -> 25 | rule said: part-time / freelance / hourly role [You will work 5 hours per day on feature development and 3 hours per day on maintenance.]"
+  },
+  {
+   "rule": "part_time",
+   "text": "Our engineers work 6 hours per day in a 4.5 day week (30 hours per week at full pay).",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "6/day | rule said: part-time / freelance / hourly role [Our engineers work 6 hours per day in a 4.5 day week (30 hours per week at full pay).]"
+  },
+  {
+   "rule": "part_time",
+   "text": "Work: Monday to Friday, 6 hours per day deep work + 2 hours meetings.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: part-time / freelance / hourly role [Work: Monday to Friday, 6 hours per day deep work + 2 hours meetings.]"
+  },
+  {
+   "rule": "part_time",
+   "text": "Pay is per hour for overtime shifts above 40 hours; base is a monthly salary.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "pay is per hour | rule said: part-time / freelance / hourly role [Pay is per hour for overtime shifts above 40 hours; base is a monthly salary.]"
+  },
+  {
+   "rule": "part_time",
+   "text": "This is a role where you will earn paid per task bounties on top of base salary.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: part-time / freelance / hourly role [This is a role where you will earn paid per task bounties on top of base salary.]"
+  },
+  {
+   "rule": "part_time",
+   "text": "This is a freelance marketplace for AI projects; role: Software Engineer (full-time).",
+   "title": "Software Engineer, Freelancer Onboarding",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: part-time / freelance in title [Software Engineer, Freelancer Onboarding]"
+  },
+  {
+   "rule": "part_time",
+   "text": "Salaried.",
+   "title": "Backend Engineer - Gig Economy Payments",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: part-time / freelance in title [Backend Engineer - Gig Economy Payments]"
+  },
+  {
+   "rule": "part_time",
+   "text": "Salaried.",
+   "title": "Hourly Pay Systems Engineer",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: part-time / freelance in title [Hourly Pay Systems Engineer]"
+  },
+  {
+   "rule": "part_time",
+   "text": "Salaried.",
+   "title": "Part-time Jobs Search Engineer",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: part-time / freelance in title [Part-time Jobs Search Engineer]"
+  },
+  {
+   "rule": "part_time",
+   "text": "Salaried.",
+   "title": "Software Engineer, Freelancer Experience",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "rule said: part-time / freelance in title [Software Engineer, Freelancer Experience]"
+  },
+  {
+   "rule": "remote_only_abroad",
+   "text": "Must have experience working in Europe or similar regulated markets. Remote.",
+   "title": "",
+   "location": "Remote",
+   "region": "india",
+   "workplace": "remote",
+   "why": "must ... in Europe | rule said: must live in another country [Must have experience working in Europe or similar regulated markets.]"
+  },
+  {
+   "rule": "remote_only_abroad",
+   "text": "Remote (US HQ). Applicants should be comfortable working in the US Central time zone.",
+   "title": "",
+   "location": "Remote",
+   "region": "india",
+   "workplace": "remote",
+   "why": "working in the US Central | rule said: must live in another country [Applicants should be comfortable working in the US Central time zone.]"
+  },
+  {
+   "rule": "remote_only_abroad",
+   "text": "Remote. Candidates need to be able to work in Poland's time zone or later.",
+   "title": "",
+   "location": "Remote",
+   "region": "india",
+   "workplace": "remote",
+   "why": "rule said: must live in another country [Candidates need to be able to work in Poland's time zone or later.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Graduate degree in CS with 1+ years of experience in ML.\nSenior roles: 6+ years of experience in ML platforms.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "\"graduate\" in lenient line skipped | v3 said: asks 6+ years [Senior roles: 6+ years of experience in ML platforms.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Master's (graduate) degree with 1 year of experience in analytics preferred... Bachelor's with 4 years of experience in analytics.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "v3 said: asks 4+ years [Bachelor's with 4 years of experience in analytics.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Young professionals with 1-2 years of experience are ideal for the Analyst track.\nManager track: 8+ years of experience.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "\"professionals\" | v3 said: asks 8+ years [Manager track: 8+ years of experience.]"
+  },
+  {
+   "rule": "experience",
+   "text": "We are looking for a developer with 1-2 years of experience in React.\nTech Lead: 7+ years of experience leading teams.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "\"we are\" skip | v3 said: asks 7+ years [Tech Lead: 7+ years of experience leading teams.]"
+  },
+  {
+   "rule": "experience",
+   "text": "We've got a role for a developer with 1 year of experience in Node.js. Staff Engineer role needs 8+ years of experience.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "\"we've\" | v3 said: asks 8+ years [Staff Engineer role needs 8+ years of experience.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Our employees with 1-2 years of experience can apply for the L2 role. L4 role requires 6+ years of experience.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "\"employees\" | v3 said: asks 6+ years [L4 role requires 6+ years of experience.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Seniority: 1-2 years\nSenior Developer: 5+ years of experience in Java.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "no EXP_WORD in lenient line | v3 said: asks 5+ years [Senior Developer: 5+ years of experience in Java.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Level 1 Analyst: 1-2 yrs.\nLevel 3 Analyst: 5+ yrs of experience.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "Level 1 no EXP_WORD | v3 said: asks 5+ years [Level 3 Analyst: 5+ yrs of experience.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Associate Data Scientist: 1 year. Senior Data Scientist: 5+ years of experience in ML.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "v3 said: asks 5+ years [Senior Data Scientist: 5+ years of experience in ML.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Position 1: Backend Developer (1-3 yrs).\nPosition 2: Architect — 12+ years of professional experience.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "v3 said: asks 12+ years [Position 2: Architect — 12+ years of professional experience.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Job Description: Python Developer with 9 months of experience; Lead Developer with 6 years of experience.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "9 months | v3 said: asks 6+ years [Lead Developer with 6 years of experience.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Software Engineer (1-3 years)\n| 3 years of exp\nWe require a graduate degree and 1-2 years of experience.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "graduate lenient + header 3 | v3 said: asks 3+ years [| 3 years of exp]"
+  },
+  {
+   "rule": "experience",
+   "text": "| 2 years of exp\nWho you are: someone with 1 year of experience as a graduate research assistant.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "graduate research | v3 said: asks 2+ years [| 2 years of exp]"
+  },
+  {
+   "rule": "experience",
+   "text": "| 3 years of exp\nBachelor's or graduate degree plus 1+ years of relevant work experience.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "v3 said: asks 3+ years [| 3 years of exp]"
+  },
+  {
+   "rule": "experience",
+   "text": "Senior Engineer: 5+ years of experience in Go.\nEngineer: 2 years of experience in Go or an equivalent track record.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "\"engineer: 2 years\"  | v3 said: asks 5+ years [Senior Engineer: 5+ years of experience in Go.]"
+  },
+  {
+   "rule": "language",
+   "text": "Proficient in Python; our parent company is a Japanese conglomerate.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "Japanese conglomerate | v3 said: needs another language [Proficient in Python; our parent company is a Japanese conglomerate.]"
+  },
+  {
+   "rule": "language",
+   "text": "Our Japanese HQ is in Tokyo; you must be flexible with timings.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "Japanese HQ ... must | v3 said: needs another language [Our Japanese HQ is in Tokyo; you must be flexible with timings.]"
+  },
+  {
+   "rule": "language",
+   "text": "Fluent in English required, we operate in Vietnamese and Thai markets.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "markets skip | v3 said: needs another language [Fluent in English required, we operate in Vietnamese and Thai markets.]"
+  },
+  {
+   "rule": "language",
+   "text": "Native iOS developer; our Italian founders are based in Pune.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "founders | v3 said: needs another language [Native iOS developer; our Italian founders are based in Pune.]"
+  },
+  {
+   "rule": "language",
+   "text": "",
+   "title": "Native Android Engineer - Thai Airways App",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "title native...Thai | v3 said: language in title [Native Android Engineer - Thai Airways App]"
+  },
+  {
+   "rule": "language",
+   "text": "",
+   "title": "Native iOS Engineer - French Tech Team",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "title native...French | v3 said: language in title [Native iOS Engineer - French Tech Team]"
+  },
+  {
+   "rule": "part_time",
+   "text": "Job Type: Full-time\nJob Type: Freelance",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "Indeed multi | v3 said: part-time / freelance / hourly role [Job Type: Freelance]"
+  },
+  {
+   "rule": "remote_only_abroad",
+   "text": "You should be okay living in a Singapore-time schedule; our HQ is in the US.",
+   "title": "",
+   "location": "Remote",
+   "region": "india",
+   "workplace": "remote",
+   "why": "v3 said: must live in another country [You should be okay living in a Singapore-time schedule; our HQ is in the US.]"
+  },
+  {
+   "rule": "remote_only_abroad",
+   "text": "Remote - APAC and EMEA only.",
+   "title": "",
+   "location": "Remote - EMEA",
+   "region": "india",
+   "workplace": "remote",
+   "why": "v3 said: must live in another country [APAC and EMEA only.]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "U.S. citizens are not required; we sponsor employment visas in Singapore (Employment Pass).",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "v3 said: no sponsorship / citizenship / clearance required [U.S. citizens are not required; we sponsor employment visas in Singapore (Employment Pass)]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "This job doesn't require clearance and doesn't offer sponsorship to US applicants, but remote hires abroad are on contract.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "v3 said: no sponsorship / citizenship / clearance required [This job doesn't require clearance and doesn't offer sponsorship to US applicants, but rem]"
+  },
+  {
+   "rule": "sponsorship",
+   "text": "No sponsorship required for candidates in Singapore; the company handles employment passes for all employees.",
+   "title": "",
+   "location": "",
+   "region": "world",
+   "workplace": "",
+   "why": "v3 said: no sponsorship / citizenship / clearance required [No sponsorship required for candidates in Singapore; the company handles employment passes]"
+  },
+  {
+   "rule": "experience",
+   "text": "Bachelor's or graduate degree in Computer Science and 1-2 years of experience in Java.\nTeam Lead: 6-9 years of experience in Java.",
+   "title": "",
+   "location": "",
+   "region": "",
+   "workplace": "",
+   "why": "v4 said: asks 6+ years [Team Lead: 6-9 years of experience in Java.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Roles:\nAnalyst - 1 to 2 years\nSenior Analyst - 4 to 6 years of experience\nDetails: strong SQL.",
+   "title": "",
+   "location": "",
+   "region": "",
+   "workplace": "",
+   "why": "v4 said: asks 4+ years [Senior Analyst - 4 to 6 years of experience]"
+  },
+  {
+   "rule": "experience",
+   "text": "Roles:\nJunior Data Engineer (1-2 yrs)\nLead Data Engineer (8+ yrs of experience)",
+   "title": "",
+   "location": "",
+   "region": "",
+   "workplace": "",
+   "why": "v4 said: asks 8+ years [Lead Data Engineer (8+ yrs of experience)]"
+  },
+  {
+   "rule": "experience",
+   "text": "| 4 years of exp\nWe are a startup that has been growing fast. You: 1+ years of experience building APIs, graduate degree optional.",
+   "title": "",
+   "location": "",
+   "region": "",
+   "workplace": "",
+   "why": "v4 said: asks 4+ years [| 4 years of exp]"
+  },
+  {
+   "rule": "experience",
+   "text": "Business professionals with 1 year of experience in sales are welcome in the Executive position; 5+ years of sales experience for Manager.",
+   "title": "",
+   "location": "",
+   "region": "",
+   "workplace": "",
+   "why": "v4 said: asks 5+ years [5+ years of sales experience for Manager.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Our team members with 1-2 years of experience in support will be trained for L2. L3 support needs 4+ years of experience.",
+   "title": "",
+   "location": "",
+   "region": "",
+   "workplace": "",
+   "why": "v4 said: asks 4+ years [L3 support needs 4+ years of experience.]"
+  },
+  {
+   "rule": "experience",
+   "text": "We are seeking an Associate with 1-2 years of experience in Excel and SQL for our Mumbai team.\nPrincipal: 10+ years of experience in consulting.",
+   "title": "",
+   "location": "",
+   "region": "",
+   "workplace": "",
+   "why": "v4 said: asks 10+ years [Principal: 10+ years of experience in consulting.]"
+  },
+  {
+   "rule": "experience",
+   "text": "We are looking for professionals with 1+ years of experience. Our experienced hires with 5 years of experience will lead.",
+   "title": "",
+   "location": "",
+   "region": "",
+   "workplace": "",
+   "why": "v4 said: asks 5+ years [Our experienced hires with 5 years of experience will lead.]"
+  },
+  {
+   "rule": "experience",
+   "text": "| 3 years of exp\nMS (graduate-level) in Statistics and 1+ years of experience with R or Python.",
+   "title": "",
+   "location": "",
+   "region": "",
+   "workplace": "",
+   "why": "v4 said: asks 3+ years [| 3 years of exp]"
+  },
+  {
+   "rule": "experience",
+   "text": "Requirements: BE/B.Tech graduate with 1 year of experience in QA. QA Manager: 8 years of experience in test leadership.",
+   "title": "",
+   "location": "",
+   "region": "",
+   "workplace": "",
+   "why": "v4 said: asks 8+ years [QA Manager: 8 years of experience in test leadership.]"
+  },
+  {
+   "rule": "language",
+   "text": "Our German HQ is in Munich; candidates must hold a B.Tech in CS.",
+   "title": "",
+   "location": "",
+   "region": "",
+   "workplace": "",
+   "why": "v4 said: needs another language [Our German HQ is in Munich; candidates must hold a B.Tech in CS.]"
+  },
+  {
+   "rule": "language",
+   "text": "Fluent in English and Hindi; our Japanese owners visit twice a year.",
+   "title": "",
+   "location": "",
+   "region": "",
+   "workplace": "",
+   "why": "v4 said: needs another language [Fluent in English and Hindi; our Japanese owners visit twice a year.]"
+  },
+  {
+   "rule": "experience",
+   "text": "Looking for professionals with 1-2 yrs of experience in HR operations. HR Business Partner: 8+ years of experience.",
+   "title": "",
+   "location": "",
+   "region": "",
+   "workplace": "",
+   "why": "v4 said: asks 8+ years [HR Business Partner: 8+ years of experience.]"
+  }
+ ],
+ "drop": [
+  {
+   "rule": "experience",
+   "text": "Experience: Min 2 years. Max 5 years. Kindly note that candidates with 1.5 years can apply too.",
+   "title": "",
+   "location": "",
+   "region": "india",
+   "workplace": "",
+   "why": "explicit 1.5 ok | rule said: asks 2+ years [Experience: Min 2 years.]"
+  },
+  {
+   "rule": "joiner",
+   "text": "Notice period must be below 30 days.",
+   "title": "",
+   "location": "",
+   "region": "",
+   "workplace": "",
+   "why": "v2 keeps it"
+  },
+  {
+   "rule": "part_time",
+   "text": "Contract: 15 hours a week, evenings only.",
+   "title": "",
+   "location": "",
+   "region": "",
+   "workplace": "",
+   "why": "v2 keeps it"
+  }
+ ]
+}

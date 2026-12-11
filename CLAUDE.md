@@ -51,6 +51,11 @@ deterministic work; Claude does judgment (fit, CV intake, answer drafting).
   (dashboard lists).
   Basic (2026-12-08): listed salary at least 18 LPA by the top of the range, no salary kept. Advanced: no
   "java" or "women" as a whole word in the title.
+- Description rules (`src/lib/jd-rules.mjs`, 2026-12-11, not wired in yet): drop a job only when its text firmly requires
+  what the person can't meet: 2+ years of experience, another language (or the description is in one), no visa
+  sponsorship abroad, immediate joining, part-time, or remote only from another country. Soft wording, soft
+  headings, alternatives and other roles keep the job: a good job must never be dropped, a bad one may slip
+  through. `test/jd-rules.test.mjs` holds 192 adversarial cases that must stay kept.
 - Fit scores, judged by Claude (2026-12-08, replaces the per-job soft check): the user presses "Apply soft
   filtering" on a dashboard panel (or asks; `npm run score`). Batches of jobs with their descriptions
   (`data/jd-cache/`, fetched once; Indeed/Naukri/LinkedIn text comes from the scan) go to the model in
