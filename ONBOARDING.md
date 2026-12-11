@@ -12,7 +12,7 @@ open the folder in Claude Code, say **"onboard me"**, and answer the questions.
 2. Clone the repository and open it in Claude Code:
 
    ```bash
-   git clone <repo-url> JobHuntingNew && cd JobHuntingNew
+   git clone https://github.com/ramlanjekar/JobHuntingNew.git && cd JobHuntingNew
    claude
    ```
 
