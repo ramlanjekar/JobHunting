@@ -275,7 +275,7 @@ VIEWS.jobs = () => {
   $('#ruleAdv').classList.toggle('empty', !L.advanced.rules.length);
   renderHard(all);
   const n = (l) => all.filter((j) => inList(j, l)).length;
-  const tabs = [['basic', 'Basic list', 'search rules + postings + basic rule'], ['adv', 'Advanced list', advDefined(r) ? 'basic + advanced rule + description rules' : 'not defined'], ['active', 'In queue / applied', ''], ['skipped', 'Skipped', ''], ['out', 'Filtered out', 'failed basic']];
+  const tabs = [['basic', 'Basic list', 'all filters on + basic rule'], ['adv', 'Advanced list', advDefined(r) ? 'basic + advanced rule' : 'not defined'], ['active', 'In queue / applied', ''], ['skipped', 'Skipped', ''], ['out', 'Filtered out', 'failed a filter or the basic rule']];
   $('#listTabs').innerHTML = tabs.map(([k, l, h]) => `<button class="tab ${S.list === k ? 'on' : ''}" data-list="${k}">${l} <span class="n">${n(k)}</span>${h ? `<span class="hint">${h}</span>` : ''}</button>`).join('');
   const srcs = [...new Set(all.map((j) => j.source))].sort();
   $('#srcSel').innerHTML = `<option value="">All sources</option>${srcs.map((s) => `<option ${S.src === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}`;
@@ -312,7 +312,7 @@ VIEWS.jobs = () => {
       return `<tr data-id="${j.id}" class="${S.picked.has(j.id) ? 'picked' : ''}">
       <td class="chk"><input type="checkbox" class="cb pick" ${S.picked.has(j.id) ? 'checked' : ''} ${selectable(j) ? '' : 'disabled title="Already in the queue, applied or skipped"'}></td>
       <td><a class="co" href="${esc(j.url)}" target="_blank" rel="noopener" title="Open the posting">${esc(j.company)}${ext}</a></td>
-      <td><button class="ttl" data-job="${j.id}">${esc(j.title)}</button>${j.note ? `<div class="why">✎ ${esc(j.note)}</div>` : ''}${S.list === 'out' ? outWhy(j) : S.list === 'basic' ? advWhy(j) : ''}</td>
+      <td><button class="ttl" data-job="${j.id}">${esc(j.title)}</button>${j.note ? `<div class="why">✎ ${esc(j.note)}</div>` : ''}${S.list === 'out' ? outWhy(j) : ''}</td>
       ${c.location ? `<td class="loc">${esc(j.location)}</td>` : ''}
       ${c.mode ? `<td><span class="pill line">${esc(j.workplace)}</span></td>` : ''}
       ${c.salary ? `<td class="sal">${salCell(j)}</td>` : ''}
@@ -336,8 +336,8 @@ const hardDraft = () => S.hardDraft || hardSaved();
 const hardChanges = () => D.hardFilters.filter((f) => hardSaved().has(f.key) !== hardDraft().has(f.key)).length;
 // In the Basic / Advanced list with these filters switched off (the list rules as last built).
 const advKeys = () => D.hardFilters.filter((f) => f.list === 'advanced').map((f) => f.key);
-const basicWith = (j, off) => j.view !== 'skipped' && j.basicRule && !(j.hard || []).some((d) => !off.has(d.key) && !advKeys().includes(d.key));
-const advWith = (j, off) => basicWith(j, off) && j.advRule && !(j.hard || []).some((d) => !off.has(d.key) && advKeys().includes(d.key));
+const basicWith = (j, off) => j.view !== 'skipped' && j.basicRule && !(j.hard || []).some((d) => !off.has(d.key));
+const advWith = (j, off) => basicWith(j, off) && j.advRule;
 function renderHard(all) {
   const saved = hardSaved(), draft = hardDraft();
   const pool = all.filter((j) => j.view !== 'skipped');
@@ -360,7 +360,6 @@ function renderHard(all) {
     <div class="hard-row"><span class="tag">Basic list</span><div class="hard-g">${group('search', 'Search rules')}${group('check', 'Postings')}</div></div>
     <div class="hard-row"><span class="tag">Advanced list</span><div class="hard-g">${group('jd', 'Description rules')}</div><button class="btn sm ghost" data-list-link="adv" style="margin-left:auto">Open Advanced list</button></div>`;
 }
-const advWhy = (j) => (j.advOut || []).length ? `<div class="why out" title="${esc(j.advOut.map((d) => d.evidence).filter(Boolean).join('\n'))}">✕ not in Advanced · ${j.advOut.map((d) => `${esc(hardLabel(d.key))}: ${esc(d.why)}`).join(' · ')}</div>` : '';
 function outWhy(j) {
   const h = j.hardOut || [];
   if (!h.length) return j.basicRule === false ? '<div class="why out">✕ basic rule</div>' : '';
@@ -442,7 +441,7 @@ function renderDrawer(id) {
         <div class="note" style="margin-top:6px">${esc(f.reason)}</div>
         ${f.discrepancies?.length ? `<ul class="note" style="margin:6px 0 0;padding-left:18px">${f.discrepancies.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
         ${f.matched || f.missing || f.similar ? `<div class="note muted" style="margin-top:6px">${f.matched ? `Has: ${esc(f.matched)}. ` : ''}${f.missing && f.missing !== 'none' ? `Missing: ${esc(f.missing)}. ` : ''}${f.similar && f.similar !== 'none' ? `Similar work: ${esc(f.similar)}.` : ''}</div>` : ''}` : '<div class="note">Not scored yet. Press <b>Apply soft filtering</b> on the list to score the jobs it shows.</div>'}
-      ${(j.hard || []).length ? `<div><div class="kicker">Hard filters it fails</div><div class="hardlist">${j.hard.map((d) => { const off = (D.filtersOff || []).includes(d.key); return `<div><span class="pill ${off ? 'line' : 'bad'}">${esc(hardLabel(d.key))}${off ? ' · off' : ''}</span> <span class="mono muted">${advKeys().includes(d.key) ? 'advanced' : 'basic'}</span> ${esc(d.why)}${d.evidence ? `<div class="ev">${esc(d.evidence)}</div>` : ''}</div>`; }).join('')}</div></div>` : ''}
+      ${(j.hard || []).length ? `<div><div class="kicker">Hard filters it fails</div><div class="hardlist">${j.hard.map((d) => { const off = (D.filtersOff || []).includes(d.key); return `<div><span class="pill ${off ? 'line' : 'bad'}">${esc(hardLabel(d.key))}${off ? ' · off' : ''}</span> ${esc(d.why)}${d.evidence ? `<div class="ev">${esc(d.evidence)}</div>` : ''}</div>`; }).join('')}</div></div>` : ''}
       <div><div class="kicker">What applying will use</div><div class="chips">
         <span class="chip ${P?.resume ? '' : 'neg'}">Résumé ${P?.resume ? '✓ ' + esc(P.resume.file) : 'missing'}</span>
         <span class="chip">${plural(P?.answers.length || 0, 'saved answer')}</span>
@@ -683,7 +682,7 @@ VIEWS.filters = () => {
   const card = (r) => `<div class="card"><div class="card-h">${RPILL(r)}<h3>${r === 'india' ? 'India' : 'Rest of world'}</h3><div class="r"><span class="mono muted" id="pv-${r}"></span></div></div>
     <div class="card-b" style="display:flex;flex-direction:column;gap:14px">
       <div class="kicker" style="margin:0">Basic filter · decides the Basic list</div><div class="rb">${groupHtml(r, 'basic', S.draftLists[r].basic, [])}</div>
-      <div class="kicker" style="margin:0">Advanced filter · applied on top of basic, plus the description rules${(D.filtersOff || []).filter((k) => advKeys().includes(k)).length ? ` (${(D.filtersOff || []).filter((k) => advKeys().includes(k)).length} off)` : ''} · <a href="#" data-view-link="jobs" data-region="${r}">switch them on the ${r === 'india' ? 'India' : 'World'} page</a></div><div class="rb ${S.draftLists[r].advanced.rules.length ? '' : 'draft'}">${groupHtml(r, 'advanced', S.draftLists[r].advanced, [])}
+      <div class="kicker" style="margin:0">Advanced filter · applied on top of basic. Description rules apply to both lists${(D.filtersOff || []).filter((k) => advKeys().includes(k)).length ? ` (${(D.filtersOff || []).filter((k) => advKeys().includes(k)).length} off)` : ''} · <a href="#" data-view-link="jobs" data-region="${r}">switch them on the ${r === 'india' ? 'India' : 'World'} page</a></div><div class="rb ${S.draftLists[r].advanced.rules.length ? '' : 'draft'}">${groupHtml(r, 'advanced', S.draftLists[r].advanced, [])}
       ${S.draftLists[r].advanced.rules.length ? '' : '<div class="note">Not defined yet: the Advanced list stays empty. Fit score works once Claude scores jobs.</div>'}</div>
     </div></div>`;
   const tog = (k, l) => `<span class="toggle ${s[k] ? 'on' : ''}" data-st="${k}"><i></i>${l}</span>`;

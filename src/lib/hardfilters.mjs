@@ -33,7 +33,8 @@ export const HARD_FILTERS = [
   { key: 'remote_only_abroad', list: 'advanced', group: 'jd', label: 'Remote, not from India', hint: 'Remote but limited to a region that leaves India out' },
 ];
 export const HARD_KEYS = HARD_FILTERS.map((f) => f.key);
-// Description rules (2026-12-11, the user's choice) decide the Advanced list; the rest decide the Basic list.
+// `list` only places the switch on the Jobs page (description rules under Advanced); every filter that is on
+// takes a failing job out of both lists.
 export const ADVANCED_KEYS = HARD_FILTERS.filter((f) => f.list === 'advanced').map((f) => f.key);
 const JD_KEYS = HARD_FILTERS.filter((f) => f.group === 'jd').map((f) => f.key);
 

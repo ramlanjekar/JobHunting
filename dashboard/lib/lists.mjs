@@ -4,14 +4,14 @@
 // A rule is a group { join: any|all, rules: [leaf | group] }; a leaf is { field, op, value }.
 // An empty or missing advanced rule means "not defined yet": the Advanced list stays empty.
 // Before either rule, the hard filters (src/lib/hardfilters.mjs: location, salary, age, fake, description rules)
-// take a job out of the Basic list, the description rules out of the Advanced list; the ones switched off in search.yml `filters_off` don't count.
+// take a job out of both lists (the description rules are shown under Advanced on the page); the ones switched off in search.yml `filters_off` don't count.
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import { ROOT, activeProfile } from '../../src/lib/store.mjs';
 import { plausibleLpa } from '../../src/lib/filters.mjs';
 import { searchConfig as rawSearch } from '../../src/lib/settings.mjs';
-import { buildHardFilter, filtersOff, active, saveVerdicts, ADVANCED_KEYS } from '../../src/lib/hardfilters.mjs';
+import { buildHardFilter, filtersOff, active, saveVerdicts } from '../../src/lib/hardfilters.mjs';
 
 /** The person's lists.yml (the active profile's unless one is named); the example's when they have none yet. */
 export function listsFile(profile = activeProfile(), { forWrite = false } = {}) {
@@ -137,13 +137,11 @@ export function matches(job, group) {
 export function classify(jobs, lists, off = []) {
   return jobs.map((j) => {
     const L = lists[j.region];
-    const on = active(j.hard || [], off);
-    const hardOut = on.filter((d) => !ADVANCED_KEYS.includes(d.key)); // location, salary, age, fake: out of Basic
-    const advOut = on.filter((d) => ADVANCED_KEYS.includes(d.key)); // description rules: out of Advanced only
+    const hardOut = active(j.hard || [], off); // every filter that is on, description rules included: out of both lists
     const basicRule = matches(j, L.basic) !== false; // no basic rule = everything
     const inBasic = !hardOut.length && basicRule;
     const adv = matches(j, L.advanced);
-    return { ...j, hardOut, advOut, basicRule, advRule: adv === true, inBasic, inAdvanced: inBasic && adv === true && !advOut.length };
+    return { ...j, hardOut, basicRule, advRule: adv === true, inBasic, inAdvanced: inBasic && adv === true };
   });
 }
 
