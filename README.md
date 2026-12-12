@@ -1,4 +1,4 @@
-# JobHuntingNew
+# JobHunting
 
 Get the jobs from as many sources as possible, then keep and rank the ones that fit you: hard filters
 take out what you can't take, soft filters re-rank the rest by how well each job fits you.
