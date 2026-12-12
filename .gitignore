@@ -32,3 +32,5 @@ output/
 
 # Skill test runs (hold personal answers)
 .claude/skills/job-apply-workspace/
+
+brag-output/

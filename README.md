@@ -7,6 +7,8 @@ take out what you can't take, soft filters re-rank the rest by how well each job
 [![Node](https://img.shields.io/badge/node-%3E%3D20-339933)](package.json)
 [![Runs with Claude Code](https://img.shields.io/badge/runs%20with-Claude%20Code-D97757)](https://claude.com/claude-code)
 
+![Demo: scan about 100 hiring boards, hard filters drop the jobs you can't take, Claude ranks the rest by fit](docs/demo.gif)
+
 ## About
 
 A job search has two problems at once: **reach** (the right job may be on any of dozens of boards) and
