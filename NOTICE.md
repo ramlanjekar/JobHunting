@@ -21,7 +21,7 @@ separately with pip and called from `scripts/jobspy_fetch.py`.
 - The hiring-system host table (`src/apply/platforms/index.mjs`, from `ats-vendor.mjs`) and the
   "Known ATS Quirks" of its apply mode (merged into `.claude/skills/job-apply/platforms/*.md`).
 
-The original MIT license text is kept in `LICENSE.career-ops`.
+The original MIT license text is kept in `licenses/career-ops.LICENSE`.
 
 ## AIHawk
 
@@ -36,4 +36,4 @@ released under the MIT License (commit 2e7599c, 2 Dec 2026). Not affiliated with
   failed tries, report ready or blocked rather than sending.
 
 None of AIHawk's code runs here, and none of its accounts, mailbox reading, telemetry or model gateway is used.
-The original MIT license text is kept in `LICENSE.aihawk`.
+The original MIT license text is kept in `licenses/aihawk.LICENSE`.
