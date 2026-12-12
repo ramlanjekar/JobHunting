@@ -6,7 +6,7 @@
 //   StartupResult { name, slug, highlightedJobListings[] -> JobListingSearchResult }
 // Objects point at each other with { __ref: "Type:id" }.
 //
-// Config (config/boards.yml):
+// Config (profiles/<name>/search/boards.yml):
 //   wellfound:
 //     roles: [ai-engineer, machine-learning-engineer]   # slugs from wellfound.com/role/<slug>
 //     locations: [india, pune]                           # slugs from wellfound.com/location/<slug>
@@ -17,6 +17,7 @@
 // expand each company's page too, this port doesn't, to keep request counts low.
 import { fetchText, sleep, BROWSER_UA } from '../lib/http.mjs';
 import { normWorkplace } from '../providers/index.mjs';
+import { activeProfile } from '../lib/store.mjs';
 
 const ORIGIN = 'https://wellfound.com';
 const DEFAULT_PAGE_DELAY_MS = 1500; // config/scan-settings.yml boards.wellfound.page_delay_ms
@@ -94,7 +95,7 @@ export function parseBoard(data) {
 export async function fetchJobs(cfg = {}, track = () => {}) {
   const PAGE_DELAY_MS = Number(cfg.page_delay_ms) || DEFAULT_PAGE_DELAY_MS;
   const paths = boardPaths(cfg);
-  if (!paths.length) throw new Error('wellfound: set roles and/or locations in config/boards.yml');
+  if (!paths.length) throw new Error(`wellfound: set roles and/or locations in profiles/${activeProfile() || '<name>'}/search/boards.yml`);
   const maxPages = Math.min(Number(cfg.max_pages) || 3, 20);
   const headers = { 'user-agent': BROWSER_UA, 'accept-language': 'en-US,en;q=0.9' };
   const jobs = [];

@@ -75,3 +75,23 @@ test('language detection: German and Dutch ads, English pages with links and cod
   assert.equal(detectLang(en), 'english');
   assert.equal(detectLang('short'), null);
 });
+
+test('hard filters: a description rule that throws keeps the job and is logged once', async () => {
+  resetVerdicts();
+  const { RULES } = await import('../src/lib/jd-rules.mjs');
+  const real = RULES.experience;
+  RULES.experience = () => { throw new Error('boom'); };
+  try {
+    const texts = {};
+    const f = buildHardFilter(search, withText(texts));
+    const a = row(), b = row();
+    texts[a.url] = texts[b.url] = '5+ years of professional experience with Python is required.';
+    assert.deepEqual(keys(f(a)), []);
+    assert.deepEqual(keys(f(b)), []);
+  } finally {
+    RULES.experience = real;
+  }
+  const log = fs.readFileSync(path.join(process.env.JH_DATA, 'activity.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const crashes = log.filter((e) => /experience/.test(e.text) && /boom/.test(e.text));
+  assert.equal(crashes.length, 1);
+});

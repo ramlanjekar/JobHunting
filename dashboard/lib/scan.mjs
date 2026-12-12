@@ -1,7 +1,7 @@
 // Run `node src/scan.mjs` from the dashboard, stream its output, keep a summary.
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { ROOT, activeProfile, useProfile } from '../../src/lib/store.mjs';
+import { ROOT, activeProfile } from '../../src/lib/store.mjs';
 import { F, readJson, writeJson, emit, log } from './state.mjs';
 
 let running = null;
@@ -35,7 +35,10 @@ export function runScan({ source = 'all', company = '', dryRun = false, why = fa
   };
   child.stdout.on('data', onData);
   child.stderr.on('data', onData);
-  child.on('close', (code) => {
+  let done = false;
+  const finish = (code) => {
+    if (done) return;
+    done = true;
     if (buf) running.lines.push(buf);
     const out = running.lines;
     const find = (re) => out.find((l) => re.test(l));
@@ -55,6 +58,13 @@ export function runScan({ source = 'all', company = '', dryRun = false, why = fa
     emit('scan', { running: false });
     emit('changed', { what: 'scan' });
     onDone?.(summary);
+  };
+  child.on('close', finish);
+  // Only a process that never started is finished here; any other error is followed by 'close'.
+  child.on('error', (e) => {
+    if (child.pid !== undefined) return;
+    running.lines.push(`Could not start the scan: ${e.message}`);
+    finish(null);
   });
 }
 
@@ -62,20 +72,4 @@ export function stopScan() {
   if (!running) return false;
   running.child.kill('SIGTERM');
   return true;
-}
-
-// Optional daily scan while the dashboard is running.
-export function startAutoScan(getSettings) {
-  let lastDay = null;
-  setInterval(() => {
-    const s = getSettings().autoScan || {};
-    if (!s.on || !s.at) return;
-    const now = new Date();
-    const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const day = now.toDateString();
-    if (hm === s.at && lastDay !== day && !running) {
-      lastDay = day;
-      try { useProfile(getSettings().profile); runScan({ source: 'all' }); } catch {}
-    }
-  }, 30000).unref();
 }

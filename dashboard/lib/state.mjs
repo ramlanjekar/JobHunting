@@ -26,7 +26,7 @@ export function writeJson(file, value) {
 }
 
 // ---------- settings ----------
-const DEFAULTS = { profile: null, autoScan: { on: false, at: '09:00' }, scoreAfterScan: false };
+const DEFAULTS = { profile: null, scoreAfterScan: false };
 export function settings() {
   const s = { ...DEFAULTS, ...readJson(F.settings, {}) };
   const all = listProfiles();

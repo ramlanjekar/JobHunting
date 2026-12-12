@@ -65,3 +65,13 @@ test('workday: endpoint, posted date, detection', () => {
   assert.equal(workday.postedOn('Posted 30+ Days Ago', NOW), null);
   assert.equal(detectProvider({ careers_url: 'https://db.wd3.myworkdayjobs.com/en-US/DBWebsite' }), 'workday');
 });
+
+test('wellfound: with no roles or locations the error names the person\'s own boards.yml', async () => {
+  const { useProfile } = await import('../src/lib/store.mjs');
+  useProfile('asha');
+  try {
+    await assert.rejects(wellfound.fetchJobs({}), /profiles\/asha\/search\/boards\.yml/);
+  } finally {
+    useProfile(null);
+  }
+});

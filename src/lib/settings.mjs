@@ -13,8 +13,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, loadYaml } from './store.mjs';
 
-export const SEARCH_FILES = ['search.yml', 'companies.yml', 'job-sites.yml', 'boards.yml', 'lists.yml'];
-
 /** Path of one of a person's search files, relative to the project (for editing in place). */
 export const searchRel = (profile, file) => path.join('profiles', profile, 'search', file);
 

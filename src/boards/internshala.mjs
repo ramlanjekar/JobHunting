@@ -4,7 +4,7 @@
 //   GET https://internshala.com/jobs_ajax/<keyword>-jobs-in-<city>/page-N/
 //   -> { internship_list_html: "<server-rendered job cards>" }
 //
-// Config (config/boards.yml):
+// Config (profiles/<name>/search/boards.yml):
 //   internshala:
 //     searches: [{ keyword: ai, location: pune }, { keyword: generative ai }]
 //     max_pages: 3          # ~40 jobs per page; the walk also stops at the first empty page

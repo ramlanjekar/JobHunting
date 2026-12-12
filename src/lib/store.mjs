@@ -25,7 +25,6 @@ export const profileDataDir = (name = ACTIVE) => (name ? path.join(DATA, 'profil
 
 // Found jobs are kept in one file per region (india, world); they share one id sequence, and
 // readTsv/writeTsv/appendTsv('pipeline') treat them as a single table.
-export const REGIONS = ['india', 'world'];
 export const pipelineFiles = () => ({
   india: path.join(profileDataDir(), 'pipeline-india.tsv'),
   world: path.join(profileDataDir(), 'pipeline-world.tsv'),

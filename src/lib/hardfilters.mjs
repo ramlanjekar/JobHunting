@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { DATA } from './store.mjs';
+import { DATA, logActivity } from './store.mjs';
 import { buildLocationFilter, buildAgeFilter } from './filters.mjs';
 import { judgeJob } from './fakefilter.mjs';
 import { RULES } from './jd-rules.mjs';
@@ -35,7 +35,6 @@ export const HARD_FILTERS = [
 export const HARD_KEYS = HARD_FILTERS.map((f) => f.key);
 // `list` only places the switch on the Jobs page (description rules under Advanced); every filter that is on
 // takes a failing job out of both lists.
-export const ADVANCED_KEYS = HARD_FILTERS.filter((f) => f.list === 'advanced').map((f) => f.key);
 const JD_KEYS = HARD_FILTERS.filter((f) => f.group === 'jd').map((f) => f.key);
 
 /** The switched-off filter keys from a search.yml object. */
@@ -95,6 +94,14 @@ export function resetVerdicts() { memo = {}; dirty = true; }
 const sigOf = (row, region) => [row.title, row.company, row.location, row.workplace, region].join('|');
 const evidence = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 300);
 
+// A crashing rule is logged once per rule per process, so a broken rule shows in the Activity log without flooding it.
+const crashedRules = new Set();
+function ruleCrashed(key, row, e) {
+  if (crashedRules.has(key)) return;
+  crashedRules.add(key);
+  logActivity('system', `Description rule "${key}" crashed and was skipped (job kept): ${e.message}. First seen on ${row.url}`);
+}
+
 /** Description-based drops for one pipeline row: [{ key, why, evidence }]. Cached per URL. */
 export function descriptionDrops(row, region, deps = {}) {
   const c = cache();
@@ -110,7 +117,7 @@ export function descriptionDrops(row, region, deps = {}) {
     const job = { text, title: row.title || '', location: row.location || '', region, workplace: row.workplace || '', lang: detectLang(text) };
     for (const k of JD_KEYS) {
       let r;
-      try { r = RULES[k](job); } catch (e) { r = { drop: false }; }
+      try { r = RULES[k](job); } catch (e) { r = { drop: false }; ruleCrashed(k, row, e); } // a rule that throws keeps the job
       if (r.drop) drops.push({ key: k, why: r.why, evidence: evidence(r.evidence) });
     }
   }

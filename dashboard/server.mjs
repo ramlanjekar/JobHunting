@@ -21,7 +21,7 @@ import * as scorer from './lib/score.mjs';
 import { loadLists, saveLists, listJobs, FIELDS, OPS } from './lib/lists.mjs';
 import { searchConfig, saveSearchConfig, sources, toggleSource, addCompany, setCandidate, filtersOffNow, saveFiltersOff } from './lib/configs.mjs';
 import { HARD_FILTERS } from '../src/lib/hardfilters.mjs';
-import { runScan, stopScan, scanState, startAutoScan } from './lib/scan.mjs';
+import { runScan, stopScan, scanState } from './lib/scan.mjs';
 import * as runner from './lib/runner.mjs';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
@@ -223,7 +223,6 @@ const ROUTES = {
   'POST /api/companies/add': (c) => { addCompany(c); log('you', `Added ${c.name} to companies.yml`); changed('sources'); },
   'POST /api/settings': (patch) => {
     const allowed = {};
-    if (patch.autoScan) allowed.autoScan = { on: !!patch.autoScan.on, at: /^\d\d:\d\d$/.test(patch.autoScan.at) ? patch.autoScan.at : '09:00' };
     if ('scoreAfterScan' in patch) allowed.scoreAfterScan = !!patch.scoreAfterScan;
     saveSettings(allowed);
     changed('settings');
@@ -305,7 +304,6 @@ async function handle(req, res) {
 http.createServer((req, res) => handle(req, res).catch((e) => json(res, 500, { error: e.message })))
   .listen(PORT, '127.0.0.1', () => console.log(`Dashboard on http://localhost:${PORT}`));
 useProfile(settings().profile);
-startAutoScan(settings);
 runner.start();
 
 // applications.tsv also changes outside the dashboard (`npm run tracker`, the apply skill): refresh the page.

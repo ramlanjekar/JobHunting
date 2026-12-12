@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Application tracker over data/pipeline-{india,us}.tsv (found jobs) and data/applications.tsv (your applications).
+// Application tracker over data/profiles/<name>/pipeline-{india,world}.tsv (found jobs) and applications.tsv (your applications).
 //
 //   npm run tracker                               # applications + counts by status
 //   npm run tracker -- pipeline [--all]           # jobs found by scan (default: status=new)
@@ -10,8 +10,8 @@
 //   --profile <name> on list / track / add: whose application it is (see profiles/)
 //   npm run tracker -- stats
 
-import { readTsv, writeTsv, nextId, today, logActivity, useProfile } from './lib/store.mjs';
-import { listProfiles, resolveProfileName } from './lib/profile.mjs';
+import { readTsv, writeTsv, nextId, today, useProfile } from './lib/store.mjs';
+import { resolveProfileName } from './lib/profile.mjs';
 
 export const STATES = ['Evaluated', 'Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded', 'SoftFailed', 'SKIP'];
 // SoftFailed: kept for records from the old per-job soft check (removed 2026-12-08); nothing sets it now.
