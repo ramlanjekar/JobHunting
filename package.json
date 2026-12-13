@@ -1,7 +1,7 @@
 {
   "name": "jobhunting-new",
   "version": "1.0.0",
-  "description": "Personal job search: CV extraction, ATS job discovery, assisted applying (never auto-submits), and tracking.",
+  "description": "Job search for India and freshers: scan 100+ company boards and the big job sites, drop what you can't take, rank the rest by fit, then tailor a CV, cover letter and research per job.",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -17,6 +17,7 @@
     "test": "node --test test/*.test.mjs",
     "dashboard": "node dashboard/server.mjs",
     "score": "node src/score.mjs",
+    "job": "node src/job.mjs",
     "jd:naukri": "node src/jd-naukri.mjs",
     "setup": "npm install && npx playwright install chromium && npm run setup:python"
   },

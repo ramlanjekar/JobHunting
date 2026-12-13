@@ -1,0 +1,55 @@
+% One-page cover letter that matches templates/cv/resume.tex. /cover-letter fills it for one job.
+% Keep the header identical to the CV's, so the two read as one application.
+\documentclass[letterpaper,11pt]{article}
+\usepackage[empty]{fullpage}
+\usepackage[hidelinks]{hyperref}
+\usepackage[english]{babel}
+\usepackage{iftex}
+\ifPDFTeX
+  \input{glyphtounicode}
+  \pdfgentounicode=1
+\fi
+\addtolength{\oddsidemargin}{-0.35in}
+\addtolength{\evensidemargin}{-0.35in}
+\addtolength{\textwidth}{0.70in}
+\addtolength{\topmargin}{-0.45in}
+\addtolength{\textheight}{0.90in}
+\urlstyle{same}
+\raggedright
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{8pt}
+\pagestyle{empty}
+
+\begin{document}
+
+\begin{center}
+  \textbf{\Huge \scshape Your Name} \\ \vspace{1pt}
+  \small City, India $|$ +91 00000 00000 $|$
+  \href{mailto:you@example.com}{\underline{you@example.com}} $|$
+  \href{https://www.linkedin.com/in/your-handle/}{\underline{LinkedIn}} $|$
+  \href{https://github.com/your-handle}{\underline{GitHub}}
+\end{center}
+\vspace{4pt}
+
+\today
+
+Hiring Team \\
+Company \\
+City
+
+\textbf{Re: Role title}
+
+Dear Hiring Team,
+
+Opening: the role, and the one thing about this company or team that made you apply, in your own words.
+
+Proof one: the requirement from the posting that matters most, and the work of yours that meets it.
+
+Proof two: a second requirement, and the work that meets it. Close the gap you have, if one matters.
+
+Close: when you can join, and that you would welcome a conversation.
+
+Sincerely, \\
+Your Name
+
+\end{document}

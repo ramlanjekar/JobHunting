@@ -3,6 +3,7 @@
 #   cv.md         canonical CV, built by CV intake (modes/cv-intake.md)
 #   answers.yml   saved answers to form questions (Claude adds to it as you answer)
 #   resume.pdf    the file forms upload
+#   resume.tex    base LaTeX CV that /tailor-cv tailors per job (or point candidate.resume_tex at your own)
 # Copy this folder to profiles/<your-name>/ and fill it in, or ask Claude to "run cv intake for <name>".
 candidate:
   full_name: ""
@@ -22,6 +23,8 @@ candidate:
   expected_ctc_lpa: ""
   work_authorization: "" # e.g. "Indian citizen; authorized to work in India. Needs sponsorship for the US."
   resume_path: resume.pdf   # relative to this folder
+  resume_tex: resume.tex    # base LaTeX CV for /tailor-cv: relative to this folder, or a full path such as
+                            # ~/code/my-cv/resume/resume.tex if you keep your CV in its own git repo
 
 # Targeting notes Claude uses when judging fit and drafting answers.
 target:
@@ -50,6 +53,10 @@ fit:
   countries: []          # countries they can work in without sponsorship, e.g. [India]
   languages: []          # languages they can work in, e.g. [English, Hindi]
   certifications: []
+
+# Per-job documents (/tailor-cv, /cover-letter, /deep-research). Files go to data/profiles/<name>/jobs/.
+documents:
+  cv_pages: 1            # pages a tailored CV may have (1 for freshers; 2 is common with 5+ years)
 
 # Companies this person never applies to (substring match on company name).
 blocklist: []

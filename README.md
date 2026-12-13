@@ -1,7 +1,14 @@
 # JobHunting
 
-Get the jobs from as many sources as possible, then keep and rank the ones that fit you: hard filters
-take out what you can't take, soft filters re-rank the rest by how well each job fits you.
+**Stop applying to jobs that want 5+ years.**
+
+One scan reads 7,500+ openings from about 100 company hiring boards, Naukri, LinkedIn, Indeed and Internshala in
+about 90 seconds. Plain rules throw out the jobs you can't get ("5+ years", "immediate joiners only", "no
+visa sponsorship"), Claude ranks the rest against your CV, and for the jobs you pick it tailors your CV,
+writes the cover letter and researches the company before your interview.
+
+Built for freshers and early-career engineers in India. Runs on your laptop with Claude Code; your CV
+never leaves it.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-339933)](package.json)
@@ -9,10 +16,47 @@ take out what you can't take, soft filters re-rank the rest by how well each job
 
 ![Demo: scan about 100 hiring boards, hard filters drop the jobs you can't take, Claude ranks the rest by fit](docs/demo.gif)
 
+## Try it
+
+```bash
+git clone https://github.com/ramlanjekar/JobHunting.git
+cd JobHunting
+claude          # then say "onboard me"
+```
+
+Then, for a job you like (its id is on the dashboard):
+
+```
+/deep-research 412     # company, team, news, interview rounds, reported questions, pay range, prep plan
+/tailor-cv 412         # your CV, re-weighted for this job, built to a one-page PDF with an ATS check
+/cover-letter 412      # a one-page letter that matches the CV, plus a plain-text copy for forms
+```
+
+## What you get
+
+| Step | What happens | How |
+|---|---|---|
+| Find | 7,500+ jobs from company boards (Greenhouse, Lever, Ashby, Workable, Workday), Naukri, LinkedIn, Indeed, Internshala, Wellfound, Hacker News and more | `npm run scan` |
+| Filter | Jobs you can't take leave the list, each with the sentence that rules it out | dashboard switches |
+| Rank | Claude scores each remaining job 0-100 against your CV and preferences | **Apply soft filtering** |
+| Research | A dated, sourced brief on the company, team, interview process and pay | `/deep-research <job>` |
+| Tailor | A one-page CV for that job, from your own base CV, never inventing anything | `/tailor-cv <job>` |
+| Write | A cover letter built on the same evidence | `/cover-letter <job>` |
+| Track | Every job you prepare lands on the applications board with its documents | `npm run tracker` |
+
+### Built for India
+
+- **Indian sources**: Naukri, Internshala, Instahyre and LinkedIn next to about 100 company boards.
+- **LPA salary floors**, and jobs with no salary posted are kept, not dropped.
+- **Fresher rules**: drops "3+ years required" (4+ when the posting hedges), "immediate joiners only",
+  short notice periods and "remote, US only", while keeping soft wording like "preferred".
+- **Interview research** that reads AmbitionBox, GeeksforGeeks and LeetCode interview experiences and
+  quotes pay in LPA.
+
 ## About
 
 A job search has two problems at once: **reach** (the right job may be on any of dozens of boards) and
-**relevance** (most of what you find is not for you). JobHuntingNew handles both, on your own machine,
+**relevance** (most of what you find is not for you). JobHunting handles both, on your own machine,
 for one or more people:
 
 - **Reach**: one scan reads about a hundred company hiring boards, the big job sites and several
@@ -25,8 +69,9 @@ for one or more people:
   a 0-100 fit score, so the jobs that suit you best rise to the top. Nothing is dropped here: it is a
   re-ranking.
 
-You then apply yourself, starting from the top of the list. Your CV, settings and job data stay local
-and git-ignored.
+For the jobs you pick, `/deep-research`, `/tailor-cv` and `/cover-letter` prepare the application (see
+[Per-job documents](#per-job-documents)). You then apply yourself. Your CV, settings and job data stay
+local and git-ignored.
 
 ![India jobs page: list rules, the hard-filter switches with the jobs each one catches, and jobs sorted by fit score](docs/screenshots/india-list.jpg)
 
@@ -53,7 +98,8 @@ flowchart LR
 
     AD --> SF[3 · Soft filters<br/>Claude fit score 0-100<br/>against CV + preferences]
     SF --> R[Ranked list, best fit first]
-    R --> Y[4 · You apply<br/>and track it]
+    R --> PJ[4 · Per job you pick<br/>/deep-research · /tailor-cv · /cover-letter]
+    PJ --> Y[5 · You apply<br/>and track it]
 ```
 
 1. **Scan** stores every job whose title matches what you look for. Nothing else is dropped at scan
@@ -63,6 +109,7 @@ flowchart LR
 3. **Lists**: each region (India, rest of world) has a **Basic** rule (for example a salary floor)
    and an **Advanced** rule on top of it (for example words to avoid in the title).
 4. **Soft filters** score the jobs a list shows; sort by fit and work from the top.
+5. **Per-job documents**: for a job you want, research the company, tailor the CV and write the letter.
 
 ## Hard filters and soft filters
 
@@ -117,17 +164,49 @@ Your preferences live in `profiles/<name>/soft-filters.yml` as plain sentences (
 companies; fail if it is an IT services firm"). A job that clearly breaks one sinks to the bottom, but
 you still see it. Scores are kept by job link, so a rescan doesn't redo them.
 
+## Per-job documents
+
+Three Claude Code commands prepare one application at a time. Each takes a found-job id (`412`), an
+application id (`a7`) or the posting link, and writes into one folder per job,
+`data/profiles/<name>/jobs/<id>-<company>-<role>/`, which also puts the job on your applications board.
+
+| Command | Writes | What it does |
+|---|---|---|
+| `/deep-research <job>` | `research.md` | Four parallel research tracks (company and news, role and tech, interview process and reported questions, pay and reviews), every fact with a dated source, then a snapshot, a fit check against your CV, a day-by-day prep plan and questions to ask. Add `--interview 2027-01-20` to plan up to the date. |
+| `/tailor-cv <job>` | `cv.tex`, `cv.pdf`, `cv-notes.md` | Copies your base LaTeX CV and re-weights it for the posting: summary, order, bullet wording, skills. It never adds experience you don't have; a requirement you don't meet goes into `cv-notes.md` as a gap. Builds the PDF and checks pages, name, email and keyword coverage in the text an ATS reads. |
+| `/cover-letter <job>` | `cover-letter.tex`, `.pdf`, `.md` | 220-320 words on the posting's two most important requirements and your strongest evidence for each, with one specific thing about the company. Same header as the CV; a plain-text copy for "paste your cover letter" boxes. |
+
+Run them in that order: the research tells the CV what the team cares about, and the letter tells the same
+story as the CV. Nothing is sent or uploaded: you apply.
+
+**Your base CV** is a one-page LaTeX file: `profiles/<name>/resume.tex`, or set `candidate.resume_tex` in
+`profile.yml` to the CV you already keep in its own git repo, so every job starts from your latest
+version. No LaTeX CV yet? `/tailor-cv` makes one from your `cv.md` on
+[`templates/cv/resume.tex`](templates/cv/resume.tex) and asks before saving it.
+
+**PDFs** need a LaTeX engine: [tectonic](https://tectonic-typesetting.github.io) is the easiest
+(`brew install tectonic`), or TeX Live (`xelatex` / `pdflatex`). Without one you still get the `.tex`
+files.
+
+```bash
+npm run job -- prepare 412          # the folder and job.md, without Claude
+npm run job -- build 412            # compile cv.tex / cover-letter.tex and check them
+npm run job -- text 412             # the CV's text as an ATS reads it
+npm run job -- list                 # prepared jobs and which documents each has
+```
+
 ## Requirements
 
 - **Node.js 20+**
 - **Python 3.10+**, or [uv](https://docs.astral.sh/uv/) (for Job Sites and AIHawk)
-- **[Claude Code](https://claude.com/claude-code)**, signed in (for onboarding and fit scoring)
+- **[Claude Code](https://claude.com/claude-code)**, signed in (for onboarding, fit scoring and the per-job commands)
+- Optional: **[tectonic](https://tectonic-typesetting.github.io)** or TeX Live, for the CV and cover letter PDFs
 
 ## Quick start
 
 ```bash
-git clone https://github.com/ramlanjekar/JobHuntingNew.git
-cd JobHuntingNew
+git clone https://github.com/ramlanjekar/JobHunting.git
+cd JobHunting
 claude
 ```
 
@@ -168,6 +247,8 @@ npm run scan -- --profile <name>
 | Open the dashboard | `npm run dashboard` → http://localhost:4310 |
 | Fit-score jobs | **Apply soft filtering** on a dashboard list, or `npm run score -- --region india --limit 50` |
 | Backfill old Naukri descriptions | `npm run jd:naukri -- --limit 20` (visible browser, stops on any block page) |
+| Research a job, tailor the CV, write the letter | `/deep-research <id>` · `/tailor-cv <id>` · `/cover-letter <id>` (in Claude Code) |
+| Build and check a job's CV and letter | `npm run job -- build <id>` · `npm run job -- list` |
 | Track your applications | `npm run tracker` · `npm run tracker -- status <id> Interview --note "..."` |
 | Run the tests | `npm test` |
 
@@ -236,6 +317,8 @@ profiles/<name>/                 one person (git-ignored, except profiles/exampl
   search/job-sites.yml           Indeed / Naukri / LinkedIn searches
   search/boards.yml              Internshala, Wellfound, Hacker News, AIHawk, Instahyre, Landed
 data/profiles/<name>/            found jobs (pipeline-india.tsv, pipeline-world.tsv), applications (git-ignored)
+data/profiles/<name>/jobs/       one folder per job you prepare: research, tailored CV, cover letter
+templates/                       LaTeX starting points for a base CV and a cover letter
 config/                          shared settings: scan pacing, job sites, scoring
 ```
 
@@ -266,6 +349,7 @@ code with Claude are in [CLAUDE.md](CLAUDE.md).
 - [AIHawk](https://github.com/feder-cr/Jobs_Applier_AI_Agent) (MIT): its jobs dataset, and starting
   ideas for the applying research.
 - [JobSpy](https://github.com/speedyapply/JobSpy) (MIT): job-site search.
+- [Jake Gutierrez's resume template](https://github.com/jakegut/resume) / [sb2nov/resume](https://github.com/sb2nov/resume) (MIT): the CV layout in `templates/cv/`.
 
 Details in [NOTICE.md](NOTICE.md).
 

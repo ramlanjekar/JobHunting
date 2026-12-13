@@ -1,0 +1,111 @@
+% One-page CV, ATS-readable. Template based on Jake Gutierrez / sb2nov/resume (MIT).
+% /tailor-cv copies your base CV (profiles/<name>/resume.tex) into each job's folder as cv.tex and
+% re-weights it for that job. This file is only the starting point for a base CV made from cv.md:
+% replace every placeholder with facts from cv.md; never invent anything.
+\documentclass[letterpaper,10pt]{article}
+\usepackage{latexsym}
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage[english]{babel}
+\usepackage{tabularx}
+\usepackage{iftex}
+\ifPDFTeX
+  \input{glyphtounicode}
+  \pdfgentounicode=1
+\fi
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+\addtolength{\oddsidemargin}{-0.55in}
+\addtolength{\evensidemargin}{-0.55in}
+\addtolength{\textwidth}{1.10in}
+\addtolength{\topmargin}{-0.62in}
+\addtolength{\textheight}{1.24in}
+\urlstyle{same}
+\raggedbottom
+\raggedright
+\setlength{\tabcolsep}{0in}
+
+\titleformat{\section}
+  {\vspace{-5pt}\scshape\raggedright\large}
+  {}{0em}{}[\color{black}\titlerule \vspace{-6pt}]
+
+\newcommand{\resumeItem}[1]{\item\small{#1}}
+\newcommand{\resumeSubheading}[4]{
+  \vspace{-2pt}\item
+  \begin{tabular*}{0.97\textwidth}[t]{l@{\extracolsep{\fill}}r}
+    \textbf{#1} & #2 \\
+    \textit{\small #3} & \textit{\small #4} \\
+  \end{tabular*}\vspace{-3pt}
+}
+\newcommand{\resumeProjectHeading}[2]{
+  \item
+  \begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}
+    \small #1 & #2 \\
+  \end{tabular*}\vspace{-3pt}
+}
+\renewcommand\labelitemii{$\vcenter{\hbox{\tiny$\bullet$}}$}
+\newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.15in,label={}]}
+\newcommand{\resumeSubHeadingListEnd}{\end{itemize}\vspace{-4pt}}
+\newcommand{\resumeItemListStart}{\begin{itemize}[leftmargin=0.20in,itemsep=0pt,topsep=4pt]}
+\newcommand{\resumeItemListEnd}{\end{itemize}\vspace{-5pt}}
+\newcommand{\resumeEntryGap}{\vspace{5pt}}
+
+\begin{document}
+
+\begin{center}
+  \textbf{\Huge \scshape Your Name} \\ \vspace{1pt}
+  \small City, India $|$ +91 00000 00000 $|$
+  \href{mailto:you@example.com}{\underline{you@example.com}} $|$
+  \href{https://www.linkedin.com/in/your-handle/}{\underline{LinkedIn}} $|$
+  \href{https://github.com/your-handle}{\underline{GitHub}}
+\end{center}
+
+\section{Professional Summary}
+\small{Two lines on who you are and what you are good at, in the words of the roles you target.}
+
+\section{Education}
+\resumeSubHeadingListStart
+  \resumeSubheading
+    {Institute}{2022 -- 2027}
+    {Degree $|$ CGPA: 0.00}{}
+\resumeSubHeadingListEnd
+
+\section{Experience}
+\resumeSubHeadingListStart
+  \resumeSubheading
+    {Company}{May '26 -- Jul '26}
+    {Role}{City}
+  \resumeItemListStart
+    \resumeItem{Action verb + what you did + how, ending in a result you can back up; one line.}
+    \resumeItem{Second bullet of about the same length.}
+  \resumeItemListEnd
+\resumeSubHeadingListEnd
+
+\section{Projects}
+\resumeSubHeadingListStart
+  \resumeProjectHeading
+    {\textbf{Project name} $|$ \emph{\href{https://github.com/your-handle/project}{Project link}}}{Jan '25 -- Mar '25}
+  \resumeItemListStart
+    \resumeItem{Built X with Y to do Z, reaching a result you can back up.}
+    \resumeItem{Second bullet of about the same length.}
+  \resumeItemListEnd
+\resumeSubHeadingListEnd
+
+\section{Technical Skills}
+\begin{itemize}[leftmargin=0.15in,label={}]
+  \small{\item{
+    \textbf{Languages}: Python, SQL \\
+    \textbf{ML \& AI}: PyTorch, scikit-learn \\
+    \textbf{Tools}: Git, Docker
+  }}
+\end{itemize}\vspace{-6pt}
+
+\end{document}
