@@ -1,14 +1,13 @@
 # JobHunting
 
-**Stop applying to jobs that want 5+ years.**
+**The AI job agent for freshers in India.**
 
-One scan reads 7,500+ openings from about 100 company hiring boards, Naukri, LinkedIn, Indeed and Internshala in
-about 90 seconds. Plain rules throw out the jobs you can't get ("5+ years", "immediate joiners only", "no
-visa sponsorship"), Claude ranks the rest against your CV, and for the jobs you pick it tailors your CV,
-writes the cover letter and researches the company before your interview.
+It scans 7,500+ openings from Naukri, LinkedIn, Indeed, Internshala and about 100 company hiring boards
+in about 90 seconds, drops every job that wants 3+ years, immediate joiners or a visa you don't have, and
+ranks the rest against your CV. For the jobs you pick, it tailors your CV and cover letter and preps you
+for the interview.
 
-Built for freshers and early-career engineers in India. Runs on your laptop with Claude Code; your CV
-never leaves it.
+Runs on your laptop with Claude Code; your CV never leaves it.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-339933)](package.json)

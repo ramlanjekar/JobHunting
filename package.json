@@ -1,7 +1,7 @@
 {
   "name": "jobhunting-new",
   "version": "1.0.0",
-  "description": "Job search for India and freshers: scan 100+ company boards and the big job sites, drop what you can't take, rank the rest by fit, then tailor a CV, cover letter and research per job.",
+  "description": "The AI job agent for freshers in India: scans 7,500+ openings, drops the ones you can't get, ranks the rest against your CV, then tailors your CV, cover letter and interview prep.",
   "private": true,
   "type": "module",
   "license": "MIT",
