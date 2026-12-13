@@ -7,7 +7,7 @@ in about 90 seconds, drops the jobs that firmly ask for 3+ years, immediate join
 ranks the rest against your CV. For the jobs you pick, it tailors your CV and cover letter and preps you
 for the interview.
 
-Runs on your laptop with Claude Code; your CV and job data are stored there, not in anyone's cloud.
+Runs on your laptop with Claude Code; your CV and job data are kept as files on your machine.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-339933)](package.json)
