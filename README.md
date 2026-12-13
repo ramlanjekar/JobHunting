@@ -3,11 +3,11 @@
 **The AI job agent for freshers in India.**
 
 It scans 7,500+ openings from Naukri, LinkedIn, Indeed, Internshala and about 100 company hiring boards
-in about 90 seconds, drops every job that wants 3+ years, immediate joiners or a visa you don't have, and
+in about 90 seconds, drops the jobs that firmly ask for 3+ years, immediate joiners or a visa you don't have, and
 ranks the rest against your CV. For the jobs you pick, it tailors your CV and cover letter and preps you
 for the interview.
 
-Runs on your laptop with Claude Code; your CV never leaves it.
+Runs on your laptop with Claude Code; your CV and job data are stored there, not in anyone's cloud.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-339933)](package.json)
