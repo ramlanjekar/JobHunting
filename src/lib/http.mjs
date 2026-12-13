@@ -1,7 +1,7 @@
 // Small fetch helper: timeout, retries with backoff, polite per-host pacing.
 // Public ATS APIs only. No cookies, no logins, no CAPTCHA handling.
 
-export const UA = 'Mozilla/5.0 (compatible; JobHuntingNew/1.0; personal job search)';
+export const UA = 'Mozilla/5.0 (compatible; JobHunting/1.0; personal job search)';
 const lastHit = new Map();
 
 // Defaults for every request; the scan sets them from config/scan-settings.yml (http:).

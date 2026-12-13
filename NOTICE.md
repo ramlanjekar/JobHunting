@@ -37,3 +37,8 @@ released under the MIT License (commit 2e7599c, 2 Dec 2026). Not affiliated with
 
 None of AIHawk's code runs here, and none of its accounts, mailbox reading, telemetry or model gateway is used.
 The original MIT license text is kept in `licenses/aihawk.LICENSE`.
+
+## Resume template
+
+`templates/cv/resume.tex` and `templates/cover-letter/cover-letter.tex` are based on Jake Gutierrez's
+resume template ([sb2nov/resume](https://github.com/sb2nov/resume), MIT).

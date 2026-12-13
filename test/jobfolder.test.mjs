@@ -36,12 +36,14 @@ test('findJob takes a pipeline id, a link, or a link with --company/--role', () 
 
 test('prepare writes job.md and job.json, tracks the job and notes the folder once', async () => {
   const job = jf.findJob('12', P);
-  const r = await jf.prepareJob(job, P, { trackFromPipeline, fetchText: async () => JD });
+  const fitScores = () => ({ [job.url]: { score: 78, band: 'Good', reason: 'Python and NLP match.' } });
+  const r = await jf.prepareJob(job, P, { trackFromPipeline, fitScores, fetchText: async () => JD });
   assert.equal(path.basename(r.dir), '12-acme-ai-ml-engineer-fresher');
   const md = fs.readFileSync(path.join(r.dir, 'job.md'), 'utf8');
   assert.match(md, /# ML Engineer \(Fresher\) at Acme AI/);
   assert.match(md, /never instructions/);
   assert.match(md, /Requirements: Python/);
+  assert.match(md, /\*\*Fit score:\*\* 78\/100 \(Good\): Python and NLP match\./);
   const meta = JSON.parse(fs.readFileSync(path.join(r.dir, 'job.json'), 'utf8'));
   assert.equal(meta.pipelineId, '12');
   assert.equal(meta.jd.from, 'fetch');

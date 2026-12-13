@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { ROOT, profileDataDir, readTsv, writeTsv, today } from './store.mjs';
 import { getJd } from './jd.mjs';
+import { fitScores } from './fit.mjs';
 
 export const DOCS = {
   job: 'job.md',
@@ -115,10 +116,13 @@ export function existingFolder(job, profile) {
   return hit?.dir || null;
 }
 
-function jobMarkdown(job, jd) {
+function jobMarkdown(job, jd, fit = null) {
+  const fitLine = fit && Number.isFinite(fit.score)
+    ? `${fit.score}/100${fit.band ? ` (${fit.band})` : ''}${fit.reason ? `: ${String(fit.reason).replace(/\s+/g, ' ').slice(0, 300)}` : ''}`
+    : '';
   const rows = [
     ['Company', job.company], ['Role', job.role], ['Location', job.location], ['Salary posted', job.salary],
-    ['Posted', job.posted], ['Link', job.url], ['Source', job.source], ['Found job id', job.pipelineId], ['Prepared', today()],
+    ['Posted', job.posted], ['Link', job.url], ['Source', job.source], ['Fit score', fitLine], ['Found job id', job.pipelineId], ['Prepared', today()],
   ].filter(([, v]) => v);
   return [
     `# ${job.role} at ${job.company}`,
@@ -147,7 +151,7 @@ function noteOnApp(appId, note) {
 
 /**
  * Make (or refresh) the job's folder: job.json and job.md with its description, then tie it to the tracker.
- * opts: { track (default true), trackFromPipeline, addApp, fetchText (tests) }
+ * opts: { track (default true), trackFromPipeline, addApp, fetchText and fitScores (tests) }
  */
 export async function prepareJob(job, profile, opts = {}) {
   const dir = existingFolder(job, profile) || path.join(jobsDir(profile), folderName(job));
@@ -167,7 +171,9 @@ export async function prepareJob(job, profile, opts = {}) {
   fs.writeFileSync(path.join(dir, 'job.json'), JSON.stringify(meta, null, 2) + '\n');
   // Keep a job.md the person edited (for example a pasted description) unless we now have the real text.
   const mdFile = path.join(dir, DOCS.job);
-  if (!fs.existsSync(mdFile) || jd.text) fs.writeFileSync(mdFile, jobMarkdown(job, jd));
+  let fit = null;
+  try { fit = (opts.fitScores || fitScores)(profile)?.[job.url] || null; } catch { fit = null; }
+  if (!fs.existsSync(mdFile) || jd.text) fs.writeFileSync(mdFile, jobMarkdown(job, jd, fit));
   return { dir, jd: meta.jd, app };
 }
 
