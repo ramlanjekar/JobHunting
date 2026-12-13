@@ -42,7 +42,8 @@ Output, in the job's folder: `cover-letter.tex`, `cover-letter.pdf` (one page, s
    - Indian employers and fresher roles: mention the degree and graduation month in the opening or close;
      leave CTC out unless the posting asks for it in the letter.
 4. **Build it.** Copy `templates/cover-letter/cover-letter.tex` into the folder as `cover-letter.tex`, copy
-   the CV's header block into it exactly, fill in the letter, then
+   the CV's header block into it exactly and use the CV's paper size (`a4paper` or `letterpaper` in
+   `\documentclass`), fill in the letter, then
    `npm run job -- build <job> cover`. It must be one page. Look at the rendered PDF if you can.
    Write the same text to `cover-letter.md` (no LaTeX), for forms.
 5. **Report**: the folder, the two proof points you chose and why, any fact you had to ask for. Never send

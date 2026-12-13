@@ -27,8 +27,9 @@ claim tied to a dated source, then one synthesis written for this person and thi
 ## Steps
 
 1. **Prepare.** `npm run job -- prepare <job>`. Read `job.md`, the person's `cv.md` and `profile.yml`
-   (`fit:` block, `target:`), and `cv-notes.md` if the CV was already tailored. If the posting has no
-   description, ask for it; research from a title alone is weak.
+   (`fit:` block, `target:`), and `cv-notes.md` if the CV was already tailored. If `job.md` has no
+   description, read the link with WebFetch and paste the text in; failing that, ask for it. Research
+   from a title alone is weak.
 2. **Plan the queries.** Write down the company's exact name (and parent or brand names), the role
    title and level, the city, and the 5-8 core skills the posting asks for. Pick sources by market:
    - Everywhere: the company's site, careers page, engineering blog, GitHub; news (last 12 months);

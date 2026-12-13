@@ -100,3 +100,15 @@ test('templates exist and hold no personal data', () => {
     assert.match(t, /Your Name/);
   }
 });
+
+test('both templates build to one A4 page (skipped without LaTeX)', { skip: !jf.texEngine() && 'no LaTeX engine installed' }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jh-tpl-'));
+  for (const f of Object.values(jf.TEMPLATES)) {
+    const tex = path.join(dir, path.basename(f));
+    fs.copyFileSync(f, tex);
+    const { pdf } = jf.buildTex(tex);
+    const info = await jf.pdfText(pdf);
+    assert.equal(info.pages, 1, path.basename(f));
+    assert.match(info.text, /you@example\.com/);
+  }
+});

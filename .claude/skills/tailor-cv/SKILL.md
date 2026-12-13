@@ -29,8 +29,9 @@ re-weighting of it, and the rendered PDF (not the LaTeX) is what gets checked.
 ## Steps
 
 1. **Prepare the job.** `npm run job -- prepare <job> [--profile <name>]`. It makes the folder, saves the
-   description to `job.md` and puts the job in the tracker. If it says there is no description, ask
-   the person to paste it into `job.md` (or the chat) before going on: tailoring to a title alone is guessing.
+   description to `job.md` and puts the job in the tracker. If it says there is no description (many
+   sites refuse plain fetches), read the link with WebFetch and paste the posting's text into `job.md`
+   under "Job description"; if that fails too, ask the person to paste it. Tailoring to a title alone is guessing.
 2. **Find the base CV.** `prepare` prints it: `candidate.resume_tex` in `profile.yml`, else
    `profiles/<name>/resume.tex`. Someone who keeps their CV in its own repo (a canonical `resume.tex`
    under git) points `resume_tex` at that file, so every job starts from their latest version.
@@ -50,7 +51,10 @@ re-weighting of it, and the rendered PDF (not the LaTeX) is what gets checked.
      about. 2-4 bullets per entry, each exactly one rendered line, past-tense action verb first, little
      verb repetition, numbers only from evidence.
    - **Skills**: put the posting's keywords they really have first; remove clutter that matches nothing.
-   - Keep the layout, fonts and header of the base CV. Fix overflow by tightening words first, then
+   - **Header**: an ATS reads text, not links. If the base hides the email or profile links behind
+     words ("Mail", "LinkedIn"), write the address out in the tailored copy (and tell the person, so
+     they can fix the base).
+   - Keep the layout, fonts and the rest of the header of the base CV. Fix overflow by tightening words first, then
      dropping low-relevance content, and only last by small spacing changes. Never shrink type to fit.
 6. **Build and check.** `npm run job -- build <job> cv --keywords "<the keywords, comma-separated>"`.
    It compiles to `cv.pdf`, counts pages (1 unless `documents.cv_pages` in `profile.yml` says otherwise),
@@ -60,8 +64,11 @@ re-weighting of it, and the rendered PDF (not the LaTeX) is what gets checked.
    - `npm run job -- text <job>` shows the text an ATS reads; check the order is sensible.
    - Revise and rebuild until it passes. If no LaTeX engine is installed, say so once (tectonic is the
      easiest: `brew install tectonic`, or `cargo install tectonic`), leave `cv.tex` ready and skip the PDF.
-7. **Write `cv-notes.md`**: the requirement table from step 4; what changed from the base and why (one
+7. **Check the facts that age**: graduation year, current role and dates against `profile.yml` and
+   what the person said. A mismatch goes at the top of `cv-notes.md` and in your report; don't fix the
+   base yourself.
+8. **Write `cv-notes.md`**: the requirement table from step 4; what changed from the base and why (one
    line each); the keywords found and missing in the PDF text; the gaps, each with one honest way to
    address it (a line in the cover letter, a quick project, or "say so in the interview").
-8. **Report** in a few lines: the folder, the pages and keyword coverage, the top 2-3 changes, the gaps.
+9. **Report** in a few lines: the folder, the pages and keyword coverage, the top 2-3 changes, the gaps.
    Suggest `/cover-letter <job>` next. Never upload or send the CV anywhere: the person applies.
