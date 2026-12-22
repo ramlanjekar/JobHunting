@@ -4,6 +4,7 @@ import * as internshala from '../src/boards/internshala.mjs';
 import * as hn from '../src/boards/hackernews.mjs';
 import * as wellfound from '../src/boards/wellfound.mjs';
 import * as workday from '../src/providers/workday.mjs';
+import { greenhouseText, leverText, ashbyText } from '../src/lib/ats-text.mjs';
 import { detectProvider } from '../src/providers/index.mjs';
 
 const NOW = Date.parse('2026-12-07T00:00:00Z');
@@ -74,4 +75,19 @@ test('wellfound: with no roles or locations the error names the person\'s own bo
   } finally {
     useProfile(null);
   }
+});
+
+test('hackernews: the post is the description, unless the link is one job\'s own page', () => {
+  const post = (link) => hn.parseComment(`Acme | Engineer | REMOTE | ${link}<p>We need Node and React.`, 'https://news.ycombinator.com/item?id=9').description;
+  assert.match(post('https://acme.com'), /We need Node and React/);
+  assert.match(post('https://acme.com/careers'), /We need Node and React/);
+  assert.match(post(''), /We need Node and React/);
+  assert.equal(post('https://jobs.lever.co/acme/1'), undefined);
+});
+
+test('hiring boards: the description from each public API', () => {
+  assert.equal(greenhouseText({ content: '&lt;p&gt;R&amp;amp;D &amp;amp; Node&lt;/p&gt;&lt;li&gt;3 years&lt;/li&gt;' }), 'R&D & Node\n3 years');
+  assert.equal(leverText({ descriptionPlain: 'About us', lists: [{ text: 'You have', content: '<li>Node</li><li>SQL</li>' }], additionalPlain: '' }), 'About us\n\nYou have\nNode\nSQL');
+  assert.equal(ashbyText({ descriptionHtml: '<p>Hi</p>' }), 'Hi');
+  for (const f of [greenhouseText, leverText, ashbyText]) assert.equal(f({}), '');
 });

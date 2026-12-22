@@ -3,7 +3,7 @@
 
 // ---------- title ----------
 
-function keywordRegex(kw) {
+export function keywordRegex(kw) {
   let k = String(kw).trim();
   let whole = false;
   if (k.startsWith('word:')) {
@@ -70,6 +70,8 @@ export function toLpa(salary, fx = {}) {
   const rate = salary.currency === 'INR' ? 1 : fx[salary.currency];
   if (!rate) return null;
   const top = salary.max ?? salary.min;
+  // Nobody pays 3k USD, EUR or GBP a year: the site shortened or mislabelled the figure, so the salary is unknown.
+  if (!(top > 0) || (salary.currency !== 'INR' && top * rate < 5e5)) return null;
   return Math.round(((top * rate) / 1e5) * 10) / 10;
 }
 
@@ -83,11 +85,19 @@ export function plausibleLpa(lpa, source = '') {
   return String(source).startsWith('jobspy:') && lpa < 3 ? Math.round(lpa * 12 * 10) / 10 : lpa;
 }
 
+const FOREIGN_PAY = /[€£$]\s?\d|\d\s?[€£]|\b(USD|EUR|GBP)\b/;
+/**
+ * Indeed and Naukri label a foreign salary as INR ("78k-108k INR" on a job that pays EUR 6,500-9,000 a month). An INR
+ * figure too small for a yearly salary, on a job whose text gives its pay in another currency, says nothing.
+ */
+export const mislabelled = (lpa, source, text) => String(source).startsWith('jobspy:') && lpa > 0 && lpa < 3 && FOREIGN_PAY.test(text || '');
+
 export function buildSalaryFilter(cfg = {}) {
   const min = Number(cfg.min_lpa || 0);
   const fx = cfg.fx_to_inr || {};
   const keepMissing = cfg.keep_missing !== false;
   return (job) => {
+    if (job.salary?.currency === 'INR' && mislabelled(toLpa(job.salary, fx), job.source, job.description)) job.salary = null;
     const lpa = plausibleLpa(toLpa(job.salary, fx), job.source);
     job.lpa = lpa;
     if (lpa === null) return keepMissing ? { ok: true } : { ok: false, reason: 'salary_missing' };

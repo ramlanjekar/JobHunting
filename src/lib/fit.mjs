@@ -12,17 +12,15 @@ import YAML from 'yaml';
 import { DATA, loadYaml } from './store.mjs';
 import { loadSoftFilters } from './profile.mjs';
 import { runClaude, clip } from './claude.mjs';
-import { getJd, focusJd, readJd } from './jd.mjs';
-import { fetchNaukriJds, needsNaukriJd } from './naukri-jd.mjs';
+import { focusJd, readJd } from './jd.mjs';
 
 export const FIT_FILE = path.join(DATA, 'fit-scores.json');
-const DEFAULTS = { model: 'haiku', effort: 'medium', batch_size: 20, max_description_chars: 3500, parallel: 3, fetch_parallel: 6, combine: 'harmonic' };
+const DEFAULTS = { model: 'haiku', effort: 'medium', batch_size: 20, max_description_chars: 3500, parallel: 3, combine: 'harmonic' };
 
 export function fitConfig() {
   const c = { ...DEFAULTS, ...(loadYaml('config/scoring.yml', { optional: true }) || {}) };
   c.batch_size = Math.max(1, Math.min(50, Number(c.batch_size) || DEFAULTS.batch_size));
   c.parallel = Math.max(1, Math.min(6, Number(c.parallel) || 1));
-  c.fetch_parallel = Math.max(1, Math.min(12, Number(c.fetch_parallel) || 4));
   c.max_description_chars = Math.max(800, Number(c.max_description_chars) || DEFAULTS.max_description_chars);
   c.weights = normWeights(c.weights);
   if (!COMBINE.includes(c.combine)) c.combine = DEFAULTS.combine;
@@ -53,7 +51,10 @@ export function saveScores(profile, byUrl) {
 // 2 (2026-12-08): one-on-one points rubric, score and reason only.
 // 3 (2026-12-08): three 0-100 dimensions (technical, experience, discrepancy) judged by the model with their
 // evidence; the overall score is computed here, from config/scoring.yml weights, never by the model.
-export const PROMPT_VERSION = 3;
+// 4 (2026-12-17): same work in another stack is 55-75 (not another field); domain match is direct experience;
+// overqualification is never a discrepancy; a stated salary under the floor caps discrepancy at 25; posted
+// 21+ days ago -5; no description = an informed estimate from the company, not a 30-70 middle score.
+export const PROMPT_VERSION = 4;
 
 /** No score yet, one from an older prompt, or one judged without a description that a scan has since saved. */
 export const needsScore = (entry, url) => !entry || entry.v !== PROMPT_VERSION || (!entry.jd && !!readJd(url)?.text);
@@ -119,9 +120,11 @@ Title: ${j.title}
 Company: ${j.company}
 Location: ${j.location || 'not stated'}${j.workplace ? ` (${j.workplace})` : ''}
 Salary: ${j.salary || 'not stated'}${j.lpa ? ` (about ${j.lpa} LPA a year)` : ''}
+Posted: ${j.posted || 'not stated'}
+Found on: ${j.source || 'not stated'}
 Description: ${j.jd ? `\n${j.jd}` : 'NOT AVAILABLE (judge from the lines above)'}
 </job>`).join('\n\n');
-  return `You compare ONE candidate with ONE job at a time. For each job you give three separate scores from 0 to
+  return `You compare ONE candidate with ONE job at a time. Today is ${new Date().toISOString().slice(0, 10)}. For each job you give three separate scores from 0 to
 100, each with its evidence. You do NOT give an overall score: code combines the three. Answer with JSON only.
 
 ## Rule 1: one-on-one, never relative
@@ -147,22 +150,31 @@ discrepancy. Years, seniority, degree, location, visa, joining date, salary and 
 discrepancy, never again in technical or experience.
 
 ### 1. technical: do the job's REQUIRED skills match the candidate's skills? (0-100)
-Find what the posting says is required: the main work and the must-have stack. Check each against the CV.
+Find what the posting says is required: the main work and the must-have stack. Check each against the CV and
+the profile's core_skills and secondary_skills.
 | Score  | Meaning |
 |--------|---------|
 | 80-100 | The core requirements are the candidate's primary skills |
 | 60-79  | Most requirements match; 1-2 gaps the candidate can learn |
 | 40-59  | Partial match; significant upskilling needed |
 | 0-39   | Fundamental mismatch: the main skills are from another field |
-- A different field (for an AI/ML candidate: mainly Java/Spring or .NET enterprise work, embedded, SAP,
-  mainframe, sales, mechanical, nursing, pure front-end) is 0-25.
+Tell "the same work in another stack" apart from "another field", because they are very different chances:
+- The same kind of work in a different language or framework is 55-75. Fundamentals carry over (designing
+  APIs, data models, system design, building and running whole applications), so an employer can hire across
+  that gap. Examples: backend web services in Node.js or Go for a PHP backend engineer; ML work in JAX for a
+  PyTorch engineer.
+- Another field is 0-25: the candidate's core skills and similar work would not carry over. Read the field
+  from the profile (core_skills, similar_work), not from these examples: for a backend web engineer, mobile,
+  embedded, data science or SAP; for an ML engineer, Java/Spring enterprise work or pure front-end.
 - Missing nice-to-have skills cost little. A different industry or business domain costs nothing here.
 
 ### 2. experience: has the candidate done this kind of work before? (0-100)
 Match the function and nature of the work, not the job title: a "Data Consultant" and a "Data Scientist"
-role can be the same work. Look for internships, jobs, research, competitions and projects in the CV where
-the candidate already did what this job asks (for example built RAG pipelines, fine-tuned models, shipped
-backend services, built trading models). Internships and projects count here as evidence of similar work.
+role can be the same work. Look for jobs, projects, internships, research and leadership in the CV where the
+candidate already did what this job asks (shipped backend services, built payment or KYC integrations, led a
+team and owned delivery, fine-tuned models...). The profile's similar_work lists the strongest items.
+A role in one of the profile's domains, doing the same kind of work, is direct experience (80-100): such
+candidates ramp up fastest and interviewers value it. adjacent_domains count as related (60-79).
 | Score  | Meaning |
 |--------|---------|
 | 80-100 | Direct experience: the same domain and role type, and similar work already done |
@@ -176,6 +188,8 @@ each discrepancy, then apply the lowest ceiling that fits. List each one you use
 Years of experience: compare the MINIMUM years asked (the lower end of a range: "2-5 years" means 2) with
 the candidate's FULL-TIME years (profile candidate.years_experience; internships and projects are not
 full-time years). The profile fields named in brackets below are where each fact comes from.
+A job that asks for fewer years or a lower level than the candidate has is not a discrepancy: being
+overqualified does not rule anyone out, and such roles are often easier to get. Only a shortfall counts.
 | Discrepancy | Effect |
 |---|---|
 | Asks 1 year more than the candidate has | -10 |
@@ -191,12 +205,13 @@ full-time years). The profile fields named in brackets below are where each fact
 | Only PREFERS local candidates ("X-based candidates preferred") | -5 |
 | REQUIRES immediate joiners or a start date before the candidate can join ("immediate joiners only", "must join by") [fit.can_join_immediately, fit.available_from] | -30 |
 | Only PREFERS immediate joiners ("immediate joiners preferred", "Preference: Immediate Joiners") | -10 |
-| Salary stated and below the candidate's floor [target.min_salary_lpa; 0 = no floor] | -20 |
+| Salary stated (on the Salary line or in the description) and below the candidate's floor [target.min_salary_lpa; 0 = no floor]: a low-paying job is not worth applying to, however good the match | at most 25 |
+| Posted more than 21 days ago (the Posted line): the role may be filled or have many applicants | -5 |
 | Clearly breaks one of the candidate's preferences or dealbreakers above | at most 10 |
 | A preference the posting does not settle, marked "unclear" above | -10 |
 | Requires a language or certification the candidate lacks [fit.languages, fit.certifications] | at most 10 |
 No years stated, a fresher or junior role, or the candidate meets every requirement: 100. Never subtract for
-missing skills here.
+missing skills here. No salary stated costs nothing.
 Count each fact in the posting ONCE, under the single row that fits it best:
 - A specific row (years, joining date, salary, location...) wins over the general "breaks a preference" row.
   Use the preference row only for a fact no specific row covers.
@@ -207,9 +222,12 @@ Count each fact in the posting ONCE, under the single row that fits it best:
   -10 at most for them.
 
 ## When the description is NOT AVAILABLE
-Judge from title, company, location and salary. Keep technical and experience within 30-70 unless the title
-alone settles it (for example "Java Developer" for an AI/ML CV: technical 10). Judge discrepancy from the
-title (for example "Senior"), and start "reason" with "(no description)".
+Make an informed estimate rather than a cautious middle score: a vague 50 for every such job hides the good
+ones and lifts the bad ones. Use the title, company, location and salary, and what you know about the company
+(what it builds, its usual stack, its size and typical pay). Score each dimension as your best guess of what
+the full posting would say, and stay near the middle only where you truly cannot tell (an unknown company with
+a generic title). Judge discrepancy from what the lines show (for example "Senior", a low salary, a far-away
+on-site location). Start "reason" with "(no description, estimate)".
 
 ## Jobs (each one is judged alone against the profile)
 ${jobText}
@@ -285,41 +303,27 @@ async function pool(items, n, fn) {
 /**
  * Score the given pipeline jobs that have no score yet for this profile.
  * onProgress({ phase: 'descriptions'|'scoring'|'done', done, total, scored, failed, noJd }).
- * deps (tests): { run(prompt, opts) -> text, fetchText(url) -> text, config }.
+ * deps (tests): { run(prompt, opts) -> text, config }.
+ * force: score again jobs that already have a current score (after soft-filters.yml changes).
  * Returns { scored, failed, skipped, noJd, errors }.
  */
-export async function scoreJobs(profile, jobs, { onProgress = () => {}, onError = () => {}, shouldStop: askedStop = () => false, signal, deps = {} } = {}) {
+export async function scoreJobs(profile, jobs, { onProgress = () => {}, onError = () => {}, shouldStop: askedStop = () => false, signal, force = false, deps = {} } = {}) {
   const shouldStop = () => !!signal?.aborted || askedStop();
   const cfg = { ...fitConfig(), ...(deps.config || {}) };
   const have = fitScores(profile.name);
-  const todo = [...new Map(jobs.filter((j) => j.url && needsScore(have[j.url], j.url)).map((j) => [j.url, j])).values()];
+  const todo = [...new Map(jobs.filter((j) => j.url && (force || needsScore(have[j.url], j.url))).map((j) => [j.url, j])).values()];
   const st = { phase: 'descriptions', done: 0, total: todo.length, scored: 0, failed: 0, noJd: 0, skipped: jobs.length - todo.length };
   const errors = [];
   onProgress({ ...st });
   if (!todo.length) { onProgress({ ...st, phase: 'done' }); return { ...st, errors }; }
 
-  // Naukri pages only open in a visible browser window: read those first, one at a time.
-  const naukri = cfg.naukri_browser === false ? [] : todo.filter((j) => needsNaukriJd(j));
-  if (naukri.length) {
-    onProgress({ ...st, phase: 'naukri', done: 0, total: naukri.length });
-    const r = await (deps.fetchNaukri || fetchNaukriJds)(naukri, {
-      delayMs: Number(cfg.naukri_delay_ms) || 5000,
-      shouldStop,
-      onProgress: (p) => onProgress({ ...st, phase: 'naukri', done: p.done, total: p.total }),
-    }).catch((e) => ({ stopped: e.message.split('\n')[0] }));
-    if (r.stopped && r.stopped !== 'stopped') errors.push(`Naukri descriptions: ${r.stopped}`);
-    onProgress({ ...st });
-  }
-
   const ready = [];
-  await pool(todo, cfg.fetch_parallel, async (j) => {
-    if (shouldStop()) return;
-    const d = await getJd(j, deps);
-    if (!d.text) st.noJd++;
-    ready.push({ ...j, jd: d.text ? focusJd(d.text, cfg.max_description_chars) : '' });
+  for (const j of todo) {
+    const text = readJd(j.url)?.text || ''; // saved by the scan; nothing is fetched here
+    if (!text) st.noJd++;
+    ready.push({ ...j, jd: text ? focusJd(text, cfg.max_description_chars) : '' });
     st.done++;
-    if (st.done % 5 === 0 || st.done === st.total) onProgress({ ...st });
-  });
+  }
   // Jobs with a description first: a stopped run has scored the ones it could judge best.
   ready.sort((a, b) => (b.jd ? 1 : 0) - (a.jd ? 1 : 0));
 

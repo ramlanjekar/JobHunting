@@ -5,14 +5,13 @@ import { renderScoring, rowsFor } from './jobs.js';
 
 export let D = null;
 export const S = {
-  view: 'overview', region: 'india', list: 'basic', picked: new Set(), q: '', wp: '', src: '', sort: 'fit', newOnly: false,
-  // Score and Reasoning are on unless switched off (columns saved before Reasoning existed get it too).
-  cols: { location: 1, mode: 1, salary: 1, fit: 1, reason: 1, posted: 1, found: 0, source: 1, status: 1, ...(() => { try { return JSON.parse(localStorage.getItem('jh.cols')) || {}; } catch { return {}; } })() },
-  appsView: 'board', appsRegion: '', actFilter: '', funnel: '', busy: {}, scanLines: null,
-  draftLists: null, draftSearch: null, listsDirty: false, searchDirty: false, preview: null,
+  view: 'jobs', region: 'india', list: 'jobs', picked: new Set(), q: '', wp: '', src: '', sort: 'fit', newOnly: false,
+  appsRegion: '', actFilter: '', busy: {}, scanLines: null,
+  draftSearch: null, searchDirty: false,
   scanOpts: { source: 'all', company: '', dryRun: false, why: false }, editCand: null, editAns: null, cvOutput: null,
-  chatOpen: false, refs: [], chat: [], drawerJob: null,
+  drawerJob: null,
   hardDraft: null, // hard filters switched off on the Jobs page but not yet applied (Refresh list)
+  hardOpen: false, // the filter switches are folded away until "Filters" is pressed
 };
 
 export async function api(path, body) {
@@ -32,7 +31,9 @@ export function toast(msg, err) {
 }
 
 export async function load() {
-  D = await api('/api/bootstrap');
+  // The server leaves the job list out when the one here is still current.
+  const next = await api(`/api/bootstrap?have=${D?.jobsVersion || ''}`);
+  D = { ...next, jobs: next.jobs || D.jobs };
   render();
 }
 let loadT = null;

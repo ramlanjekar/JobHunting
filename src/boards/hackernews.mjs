@@ -26,6 +26,9 @@ export function latestThreadId(search) {
   return hit?.objectID || null;
 }
 
+/** The page of one job (an ATS posting, /careers/some-role), not a homepage or a careers index. */
+const oneJobPage = (u) => { try { const x = new URL(u); return x.hostname !== 'news.ycombinator.com' && x.pathname.split('/').filter(Boolean).length > 1; } catch { return false; } };
+
 /** One top-level comment -> normalized job, or null. */
 export function parseComment(html, fallbackUrl, createdAt = null) {
   const lines = htmlToText(html).split('\n').filter(Boolean);
@@ -47,6 +50,9 @@ export function parseComment(html, fallbackUrl, createdAt = null) {
     salary: null,
     postedAt: createdAt,
     source: 'hackernews',
+    // Many posts link to the company's homepage, which says nothing about the job: the post itself is the description.
+    // A link to the job's own page says more than the post, so that page is read instead (when the job is scored).
+    ...(oneJobPage(url) ? {} : { description: lines.join('\n') }),
   };
 }
 

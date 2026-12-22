@@ -1,9 +1,9 @@
 // Shared rendering: the page frame, the sidebar counts and switching views.
 import { $, $$, VIEWS, fmtDay, hm, plural } from './core.js';
 import { D, S } from './store.js';
-import { APPLIED, inList, myQueue, regionJobs, waitingOn } from './derive.js';
+import { APPLIED, listRows, myQueue, waitingOn } from './derive.js';
 import { closeMenus, renderDrawer } from './dialogs.js';
-import { updatePreviewCounts } from './filters.js';
+import { showDirty } from './filters.js';
 
 export function preserve(fn) {
   const root = $('.main');
@@ -18,7 +18,7 @@ export function preserve(fn) {
 
 export function render() {
   renderChrome();
-  if (S.view === 'filters' && (S.listsDirty || S.searchDirty)) return updatePreviewCounts();
+  if (S.view === 'filters' && S.searchDirty) return showDirty();
   preserve(() => VIEWS[S.view]?.());
   if (S.drawerJob && $('#drawer').classList.contains('on')) renderDrawer(S.drawerJob);
 }
@@ -27,8 +27,8 @@ function renderChrome() {
   const p = D.profile;
   $('#pAvatar').textContent = (p || '?')[0].toUpperCase();
   $('#pName').textContent = p || 'no profile';
-  $('#pSub').textContent = p ? `profiles/${p} · ${D.profileInfo?.resume ? 'résumé ✓' : 'no résumé'}` : 'create one';
-  const c = (r) => `${regionJobs(r).filter((j) => inList(j, 'basic')).length} · ${regionJobs(r).filter((j) => inList(j, 'adv')).length}`;
+  $('#pSub').textContent = p ? D.profileInfo?.resume ? 'résumé ✓' : 'no résumé' : 'create one';
+  const c = (r) => listRows(r, 'jobs').length;
   $('#ctIndia').textContent = c('india');
   $('#ctWorld').textContent = c('world');
   const q = myQueue();
@@ -45,8 +45,8 @@ function renderChrome() {
 }
 
 export function show(view, region) {
-  if (view === 'jobs' && region && region !== S.region) { S.region = region; S.picked.clear(); S.list = 'basic'; }
-  if (view === 'filters' && S.view !== 'filters') { S.draftLists = null; S.draftSearch = null; S.listsDirty = S.searchDirty = false; S.preview = null; }
+  if (view === 'jobs' && region && region !== S.region) { S.region = region; S.picked.clear(); S.list = 'jobs'; }
+  if (view === 'filters' && S.view !== 'filters') { S.draftSearch = null; S.searchDirty = false; }
   S.view = view;
   $$('.page').forEach((p) => p.classList.toggle('on', p.id === 'v-' + view));
   if (view !== 'jobs') $('#bulk').classList.remove('show');

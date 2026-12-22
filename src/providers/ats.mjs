@@ -1,18 +1,21 @@
 // Public, no-auth ATS job-board APIs: Greenhouse, Lever, Ashby, Workable.
 // Each returns a company's whole board in one request, normalized to
-//   { company, title, url, location, workplace, salary, postedAt, source }
+//   { company, title, url, location, workplace, salary, postedAt, source, description }
+// The description comes in the same answer; the scan saves it for the jobs it keeps (data/jd-cache), so fit scoring
+// has it even after the posting closes.
 // Adapted from the zero-auth ATS providers in career-ops (MIT, see NOTICE.md).
 //
 // Workday (paged, firewalled) and JobSpy (keyword search) keep their own files.
 import { fetchJson } from '../lib/http.mjs';
+import { greenhouseText, leverText, ashbyText } from '../lib/ats-text.mjs';
 import { slugOf, annualize, normWorkplace } from './index.mjs';
 
 // ---------- Greenhouse ----------
-// GET https://boards-api.greenhouse.io/v1/boards/{slug}/jobs
+// GET https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true
 export const greenhouse = {
   async fetchJobs(entry) {
     const slug = slugOf(entry);
-    const json = await fetchJson(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(slug)}/jobs`);
+    const json = await fetchJson(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(slug)}/jobs?content=true`);
     return (json.jobs || []).map((j) => {
       const location = j.location?.name || '';
       return {
@@ -24,6 +27,7 @@ export const greenhouse = {
         salary: null, // not in the list endpoint
         postedAt: j.first_published || j.updated_at || null,
         source: 'greenhouse',
+        description: greenhouseText(j),
       };
     });
   },
@@ -51,6 +55,7 @@ export const lever = {
         salary: r ? annualize(r.min, r.max, r.currency, r.interval) : null,
         postedAt: j.createdAt ? new Date(j.createdAt).toISOString() : null,
         source: 'lever',
+        description: leverText(j),
       };
     });
   },
@@ -95,6 +100,7 @@ export const ashby = {
           salary: ashbySalary(j),
           postedAt: j.publishedAt || null,
           source: 'ashby',
+          description: ashbyText(j),
         };
       });
   },

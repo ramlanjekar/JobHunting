@@ -24,6 +24,23 @@ export const readPlain = (rel) => readDoc(rel).toJS() || {};
 const scalar = (v) => (typeof v === 'string' ? YAML.stringify(v, { lineWidth: 0 }).trim() : String(v));
 const inline = (v) => (Array.isArray(v) ? `[${v.map(scalar).join(', ')}]` : scalar(v));
 
+/** A list written one item per line: take out and add only the items that changed, so its comments and grouping stay. */
+function patchBlockList(text, node, value) {
+  const want = value.map(String);
+  const items = node.items.map((i) => ({ v: String(i.value ?? i), at: i.range[0], end: i.range[1] }));
+  const lineOf = (at) => text.lastIndexOf('\n', at - 1) + 1;
+  const lineEnd = (at) => { const i = text.indexOf('\n', at); return i < 0 ? text.length : i + 1; };
+  const have = new Set(items.map((i) => i.v));
+  const last = items.at(-1);
+  const start = lineOf(last.at);
+  const edits = items.filter((i) => !want.includes(i.v)).map((i) => ({ start: lineOf(i.at), end: lineEnd(i.end), text: '' }));
+  const nl = text.includes('\r\n') ? '\r\n' : '\n';
+  const added = want.filter((v) => !have.has(v)).map((v) => `${text.slice(start, text.indexOf('-', start))}- ${scalar(v)}${nl}`).join('');
+  const at = lineEnd(last.end);
+  if (added) edits.push({ start: at, end: at, text: (text[at - 1] === '\n' ? '' : nl) + added });
+  return edits;
+}
+
 /** Set values at key paths by replacing only their text. Paths whose key is missing are added with the Document API. */
 export function patchYaml(rel, edits) {
   let text = fs.existsSync(file(rel)) ? fs.readFileSync(file(rel), 'utf8') : '';
@@ -32,7 +49,9 @@ export function patchYaml(rel, edits) {
   const missing = [];
   for (const { path: p, value } of edits) {
     const node = doc.getIn(p, true);
-    if (node && node.range) spans.push({ start: node.range[0], end: node.range[1], text: inline(value) });
+    if (YAML.isSeq(node) && !node.flow && node.items.length && node.items.every(YAML.isScalar) && Array.isArray(value) && value.length) spans.push(...patchBlockList(text, node, value));
+    else if (node && YAML.isSeq(node) && !node.flow) spans.push({ start: node.range[0], end: node.range[1], text: `${inline(value)}\n` });
+    else if (node && node.range) spans.push({ start: node.range[0], end: node.range[1], text: inline(value) });
     else missing.push({ p, value });
   }
   spans.sort((a, b) => b.start - a.start);
@@ -52,6 +71,8 @@ export function searchConfig() {
   return {
     titlePositive: s.title?.positive || [],
     titleNegative: s.title?.negative || [],
+    titleDrop: s.title?.drop || [],
+    titleKeepIf: s.title?.keep_if || [],
     cities: s.location?.cities || [],
     remoteAllow: s.location?.remote?.allow !== false,
     allowedRegions: s.location?.remote?.allowed_regions || [],
@@ -61,17 +82,19 @@ export function searchConfig() {
     minLpa: s.salary?.min_lpa ?? 0,
     keepMissingSalary: s.salary?.keep_missing !== false,
     maxAgeDays: s.max_posting_age_days ?? null,
-    concurrency: scanSettings().ats.concurrency, // shared: config/scan-settings.yml
   };
 }
 
 export function saveSearchConfig(c) {
   const cur = searchConfig();
+  c = { ...cur, ...c }; // a field the page did not send stays as it is
   const list = (v) => (Array.isArray(v) ? v.map(String).map((x) => x.trim()).filter(Boolean) : []);
   const num = (v, d) => (v === '' || v == null || isNaN(Number(v)) ? d : Number(v));
   const want = {
     titlePositive: [['title', 'positive'], list(c.titlePositive)],
     titleNegative: [['title', 'negative'], list(c.titleNegative)],
+    titleDrop: [['title', 'drop'], list(c.titleDrop)],
+    titleKeepIf: [['title', 'keep_if'], list(c.titleKeepIf)],
     cities: [['location', 'cities'], list(c.cities)],
     remoteAllow: [['location', 'remote', 'allow'], !!c.remoteAllow],
     allowedRegions: [['location', 'remote', 'allowed_regions'], list(c.allowedRegions)],

@@ -14,7 +14,7 @@ export function setHttpDefaults({ timeout_ms, retries, gap_ms } = {}) {
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function pace(url, gapMs) {
+export async function pace(url, gapMs) {
   const host = new URL(url).host;
   const wait = (lastHit.get(host) || 0) + gapMs - Date.now();
   lastHit.set(host, Math.max(Date.now(), (lastHit.get(host) || 0) + gapMs));

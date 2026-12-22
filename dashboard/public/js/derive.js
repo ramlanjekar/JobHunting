@@ -1,25 +1,36 @@
-// Values derived from the dashboard data: list membership, pills, score rings, rule text.
+// Values derived from the dashboard data: list membership, pills, score rings.
 import { esc } from './core.js';
-import { D } from './store.js';
+import { D, S } from './store.js';
+import { groupRows, membersOf } from './group.js';
 
 export const myQueue = () => D.queue.items.filter((i) => i.profile === D.profile);
 export const regionJobs = (r) => D.jobs.filter((j) => j.region === r);
-export const inList = (j, list) => list === 'basic' ? j.inBasic && j.view !== 'skipped'
-  : list === 'adv' ? j.inAdvanced && j.view !== 'skipped'
+// Skipped and applied jobs leave the lists: what is left is still to decide on.
+const open = (j) => j.view !== 'skipped' && j.view !== 'applied';
+export const inList = (j, list) => list === 'jobs' ? j.listed && open(j)
   : list === 'active' ? j.view === 'queued' || j.view === 'applied'
   : list === 'skipped' ? j.view === 'skipped'
-  : !j.inBasic && j.view !== 'skipped';
-export const advDefined = (r) => D.lists[r].advanced.rules.length > 0;
+  : !j.listed && open(j);
+// A list's rows: the jobs in it (every filter applied), then grouped so a role in several countries is one row.
+export const listRows = (r, list) => groupRows(regionJobs(r).filter((j) => inList(j, list)));
+/** The row a job belongs to in the list on screen (its region's list elsewhere); the job alone when it is in neither. */
+export function rowOf(id) {
+  const j = D.jobs.find((x) => x.id === id);
+  if (!j) return null;
+  const list = S.view === 'jobs' && j.region === S.region ? S.list : 'jobs';
+  return listRows(j.region, list).find((row) => membersOf(row).some((m) => m.id === id)) || j;
+}
+export const isPicked = (row) => membersOf(row).some((m) => S.picked.has(m.id));
+export const pickedRows = () => listRows(S.region, S.list).filter((row) => isPicked(row) && selectable(row));
+export function pick(row, on) { for (const m of membersOf(row)) S.picked.delete(m.id); if (on) S.picked.add(row.id); }
 export const latestFound = (r) => regionJobs(r).reduce((m, j) => (j.found > m ? j.found : m), '');
 export const APPLIED = ['Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected'];
-export const RESPONDED = ['Responded', 'Assessment', 'Interview', 'Offer', 'Hired'];
-export const BOARD = [['Applied', 'var(--world)'], ['Responded', '#6C8F3A'], ['Assessment', 'var(--warn)'], ['Interview', 'var(--ok)'], ['Offer', 'var(--accent)'], ['Hired', 'var(--ink)']];
 export const selectable = (j) => j.view === 'new' || j.view === 'evaluated';
 export const waitingOn = (i) => i.state === 'needs';
 export function jobPill(j) {
   if (j.view === 'skipped') return ['bad', 'skipped'];
   if (j.view === 'queued') return [j.queueState === 'needs' ? 'hot' : 'warn', { queued: 'in queue', filling: 'filling', needs: 'needs you' }[j.queueState] || 'in queue'];
-  if (j.view === 'applied') return ['ok', j.app.status.toLowerCase()];
+  if (j.view === 'applied') return ['ok', j.app && (APPLIED.includes(j.app.status) || !j.appliedVia) ? j.app.status.toLowerCase() : `${j.appliedVia.status.toLowerCase()} (other posting)`];
   if (j.view === 'evaluated') return ['line', 'evaluated'];
   return ['line', 'new'];
 }
@@ -34,14 +45,3 @@ const fitTip = (i) => (!i ? '' : [
 ].filter(Boolean).join('\n'));
 export const ring = (v, info) => (v == null ? '<span class="mono muted" title="Not scored yet: Apply soft filtering">—</span>' : `<span class="score" style="--c:${fitColor(v)}" title="${esc(fitTip(info))}">${v}<i>/100</i></span>`);
 export const salCell = (j) => (j.salary ? `<b>${esc(j.salary)}</b><span>${j.salary_lpa ? '≈ ' + j.salary_lpa + ' LPA' : ''}</span>` : '<span>not posted</span>');
-
-export function exprHtml(g, top = true) {
-  if (!g.rules.length) return top ? '<span class="c">not defined yet</span>' : '';
-  const join = `<span class="op">${g.join === 'any' ? 'OR' : 'AND'}</span>`;
-  return g.rules.map((r) => {
-    if (r.rules) return `<span class="muted">(</span>${exprHtml(r, false)}<span class="muted">)</span>`;
-    const f = D.fields[r.field];
-    const op = (D.ops[f.type] || {})[r.op] || r.op;
-    return `<span class="c">${esc(f.label.toLowerCase())} ${esc(op)} ${esc(r.value)}</span>`;
-  }).join(join);
-}

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Job discovery for ONE person: read company job boards (ATS), Job Sites keyword searches (Indeed,
-// Naukri, LinkedIn; powered by JobSpy) and job boards (Internshala, Wellfound, HN), keep the jobs whose title
-// the person approved (search.yml `title`), and add new ones to their own lists in data/profiles/<name>/.
-// Every other hard filter (location, salary, age, fake postings, description rules) is applied by the dashboard
-// when it builds its lists (src/lib/hardfilters.mjs), so each can be switched off there and old jobs follow.
+// Naukri, LinkedIn; powered by JobSpy) and job boards (Internshala, Wellfound, HN), and add the new jobs that pass
+// the person's cheap rules (search.yml title, location, salary, age) to their own lists in data/profiles/<name>/.
+// Cheapest first: what those rules reject is never saved, so nothing slower is spent on it. Then duplicates go, then
+// missing descriptions are read, then closed postings are looked for. The filters that need a description run when the
+// dashboard builds its lists (src/lib/hardfilters.mjs).
 // Zero LLM tokens, zero logins.
 //
 // Settings: profiles/<name>/search/*.yml (what to search), config/scan-settings.yml + config/job-sites.yml
@@ -13,6 +14,7 @@
 //   npm run scan -- --source ats         # only company boards (also: sites, boards, all)
 //   npm run scan -- --source boards --boards wellfound           # Internshala / HN / Wellfound
 //   npm run scan -- --source sites --sites linkedin,glassdoor    # override the Job Sites sites
+//   npm run scan -- --source descriptions  # find nothing new: only read missing descriptions
 //   npm run scan -- --dry-run            # show matches, write nothing
 //   npm run scan -- --company sarvam     # only companies whose name contains "sarvam"
 //   npm run scan -- --why                # also list a sample of dropped jobs with the reason
@@ -22,6 +24,9 @@ import * as jobSites from './providers/job-sites.mjs';
 import * as boards from './boards/index.mjs';
 import { mapLimit, setHttpDefaults } from './lib/http.mjs';
 import { buildTitleFilter, buildSalaryFilter, regionOf } from './lib/filters.mjs';
+import { filtersOff, buildCheapFilter, active } from './lib/hardfilters.mjs';
+import { finishJobs } from './lib/describe.mjs';
+import { noteBoard } from './lib/closed.mjs';
 import { readTsv, appendTsv, nextId, today, fmtSalary, useProfile } from './lib/store.mjs';
 import { resolveProfileName } from './lib/profile.mjs';
 import { searchConfig, companiesFor, jobSitesConfig, boardsConfig, scanSettings, searchRel } from './lib/settings.mjs';
@@ -43,8 +48,8 @@ const boardsCfg = boardsConfig(profile);
 const only = opt('--company')?.toLowerCase();
 // --company means "check this board", so it implies ATS only. "jobspy" is the old name of "sites".
 const source = (opt('--source') || (only ? 'ats' : 'all')).replace(/^jobspy$/, 'sites');
-if (!['ats', 'sites', 'boards', 'all'].includes(source)) {
-  console.error(`--source must be ats, sites, boards or all (got ${source}).`);
+if (!['ats', 'sites', 'boards', 'all', 'descriptions'].includes(source)) {
+  console.error(`--source must be ats, sites, boards, all or descriptions (got ${source}).`);
   process.exit(1);
 }
 const runAts = source === 'ats' || source === 'all';
@@ -62,8 +67,15 @@ if (source === 'ats' && !targets.length) {
 }
 
 const titleOk = buildTitleFilter(search.title);
-// Only for its side effect: it sets job.lpa (salary in LPA) that the dashboard's salary filter reads.
-const setLpa = buildSalaryFilter(search.salary);
+const setLpa = buildSalaryFilter(search.salary); // only for its side effect: it sets job.lpa (salary in LPA)
+// The cheap rules, less the ones switched off (search.yml `filters_off`): the first one a pipeline row fails, or undefined.
+const cheap = buildCheapFilter(search);
+const off = filtersOff(search);
+const failsCheap = (row) => active(cheap(row), off)[0];
+const toRow = (j) => ({
+  found: today(), region: regionOf(j), company: j.company, title: j.title, location: j.location || '', workplace: j.workplace || '',
+  lpa: j.lpa ?? '', salary: fmtSalary(j.salary), posted: (j.postedAt || '').slice(0, 10), url: j.url, source: j.source, status: 'new',
+});
 
 const errors = [];
 const timings = {};
@@ -81,6 +93,7 @@ const timed = (name, fn) => {
   return fn().finally(() => (timings[name] = `${Math.round((Date.now() - t0) / 1000)}s`));
 };
 
+const live = new Map(); // what each company's board lists right now: a known job missing from it may have closed
 const atsRun = !runAts
   ? Promise.resolve([])
   : timed('ats', () =>
@@ -92,7 +105,9 @@ const atsRun = !runAts
         }
         const t0 = Date.now();
         try {
-          return await PROVIDERS[p].fetchJobs(entry);
+          const jobs = await PROVIDERS[p].fetchJobs(entry);
+          noteBoard(live, jobs, entry);
+          return jobs;
         } catch (e) {
           errors.push(`${entry.name}: ${e.message}`);
           return [];
@@ -125,7 +140,12 @@ let boardNotes = [];
 const boardsRun = !runBoards
   ? Promise.resolve([])
   : timed('boards', async () => {
-      const keep = (j) => titleOk(j.title).ok;
+      // Boards with a slow step per job (AIHawk date lookups, Landed page reads) apply the cheap rules before it.
+      // A salary the board has not handed over yet may still come with the job's page, so it decides nothing here.
+      const keep = (j) => {
+        setLpa(j);
+        return titleOk(j.title).ok && !active(cheap(toRow(j)), off).some((d) => d.key !== 'salary' || j.lpa != null);
+      };
       const res = await boards.fetchAll(boardsCfg, opt('--boards')?.split(','), { keep });
       boardCounts = res.counts;
       boardNotes = res.notes || [];
@@ -139,15 +159,16 @@ const [results, siteJobs, boardJobs] = await Promise.all([atsRun, sitesRun, boar
 const all = [...results.flat(), ...siteJobs, ...boardJobs].filter((j) => j.title && j.url);
 const dropped = {};
 const droppedSamples = [];
+const perReason = {};
 const matched = [];
 for (const job of all) {
-  const verdict = titleOk(job.title);
   setLpa(job);
-  if (verdict.ok) matched.push(job);
-  else {
-    dropped[verdict.reason] = (dropped[verdict.reason] || 0) + 1;
-    if (verdict.reason !== 'title' && droppedSamples.length < 40) droppedSamples.push([verdict.reason, job]);
-  }
+  const t = titleOk(job.title); // your keywords always count, also with the title rules switched off
+  const fail = t.ok ? failsCheap(toRow(job)) : null;
+  if (t.ok && !fail) { matched.push(job); continue; }
+  const why = !t.ok ? t.reason : fail.key === 'title' ? 'title_rules' : fail.key;
+  dropped[why] = (dropped[why] || 0) + 1;
+  if (why !== 'title' && (perReason[why] = (perReason[why] || 0) + 1) <= 10) droppedSamples.push([fail?.why || 'title has a word you exclude', job]);
 }
 
 // Dedup against what is already in the pipeline or the application tracker.
@@ -173,28 +194,14 @@ const fresh = matched.filter((j) => {
 });
 
 let id = nextId(pipeline);
-const rows = fresh.map((j) => ({
-  id: id++,
-  found: today(),
-  region: regionOf(j),
-  company: j.company,
-  title: j.title,
-  location: j.location,
-  workplace: j.workplace || '',
-  lpa: j.lpa ?? '',
-  salary: fmtSalary(j.salary),
-  posted: (j.postedAt || '').slice(0, 10),
-  url: j.url,
-  source: j.source,
-  status: 'new',
-}));
+const rows = fresh.map((j) => ({ id: id++, ...toRow(j) }));
 
 if (!flag('--dry-run')) {
   appendTsv('pipeline', rows);
-  // Descriptions the sources handed over (Job Sites: Indeed, Naukri, LinkedIn refuse plain fetches later): keep them
-  // for fit scoring, so they are never fetched again. Also for jobs already in the pipeline that had none.
+  // Descriptions the sources handed over (Greenhouse, Lever, Ashby, Hacker News; Job Sites, which refuse plain fetches
+  // later): keep them for fit scoring, so they are never fetched again. Also for jobs already in the pipeline that had none.
   for (const j of matched) if (j.description && !readJd(j.url)?.text) saveJd(j.url, j.description, 'scan');
-  appendTsv('runs', [
+  if (source !== 'descriptions') appendTsv('runs', [
     {
       time: new Date().toISOString(),
       companies: targets.length + (runSites ? (sitesCfg.searches || []).length : 0),
@@ -205,6 +212,19 @@ if (!flag('--dry-run')) {
       dropped: Object.entries(dropped).map(([k, v]) => `${k}=${v}`).join(' '),
     },
   ]);
+}
+
+// ---------- descriptions and closed postings, only for jobs still to decide on ----------
+let after = null;
+if (!flag('--dry-run')) {
+  console.log(`${rows.length} new jobs saved. Reading the missing descriptions and checking for closed postings...`);
+  const t0 = Date.now();
+  try {
+    const inScope = (r) => !only || String(r.company).toLowerCase().includes(only); // --company: only its jobs
+    const open = readTsv('pipeline').filter((r) => r.status !== 'skipped' && inScope(r) && !failsCheap(r));
+    after = await finishJobs(open, { companies, live, settings: limits.descriptions, log: (l) => console.log(l) });
+  } catch (e) { errors.push(`descriptions: ${e.message}`); }
+  timings.descriptions = `${Math.round((Date.now() - t0) / 1000)}s`;
 }
 
 // ---------- report ----------
@@ -226,8 +246,12 @@ console.log(`Region: India ${mR.india} matched / ${nR.india} new, rest of world 
 const matchedBy = matched.reduce((m, j) => ((m[j.source] = (m[j.source] || 0) + 1), m), {});
 console.log(`Matched by source: ${Object.entries(matchedBy).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
 console.log(`Matched ${matched.length}, new ${rows.length}${flag('--dry-run') ? ' (dry run, nothing written)' : ''}.`);
-console.log(`Dropped by title: ${Object.entries(dropped).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
-console.log('Location, salary, age, fake-posting and description filters are applied on the dashboard (Jobs page, Hard filters).');
+if (after) {
+  const d = after.jd;
+  console.log(`Descriptions: ${d.saved} of ${d.total} missing ones read${d.failed ? `, ${d.failed} could not be read` : ''}${d.left ? `, ${d.left} left for the next scan` : ''}${d.refused.length ? ` (refused for now: ${d.refused.join(', ')})` : ''}${d.scanOnly ? `, ${d.scanOnly} on sites that can't be read afterwards (LinkedIn, Indeed, Naukri)` : ''}`);
+  console.log(`Closed postings: ${after.closed.closed} proven closed (${after.closed.newly} new, ${after.closed.reopened} open again), against the ${live.size} company boards read`);
+}
+console.log(`Not saved (rejected by your rules): ${Object.entries(dropped).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
 if (errors.length) {
   console.log(`\n${errors.length} source(s) failed:`);
   for (const e of errors) console.log(`  - ${e}`);
@@ -241,7 +265,7 @@ if (show.length) {
   }
 }
 if (flag('--why') && droppedSamples.length) {
-  console.log('\nSample of dropped jobs (a negative title word):');
+  console.log('\nSample of rejected jobs:');
   for (const [reason, j] of droppedSamples) console.log(`  [${reason}] ${j.company} | ${j.title} | ${j.location}`);
 }
 console.log(`\nNext: \`npm run score -- --profile ${profile}\` to fit-score them, or \`npm run dashboard\`.`);

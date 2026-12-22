@@ -7,10 +7,12 @@
 // Per job, from the public page: schema.org JobPosting datePosted (itemprop meta or JSON-LD), as the
 // page shows it to search engines.
 // Never: Workday (every tenant answers with a Cloudflare bot challenge; we don't try to pass it).
-// A host that answers 429/403 three times in a row is left for this run.
+// Per website, lookups start at perHost in flight and climb to maxPerHost while it answers fine
+// (a 429/403 halves it). A host that answers 429/403 three times in a row is left for this run.
 //
 // Found dates are kept in data/realdate-cache.json (a URL's posting date never changes), so a daily
 // scan only checks the day's new jobs. "Page read, no date in it" is remembered for 3 days.
+// The cache is saved every 15 s and when the process exits, so a stopped scan keeps what it found.
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA } from './store.mjs';
@@ -143,6 +145,12 @@ async function perJob(get, url) {
   return { ...(r.status === 200 ? dateFromHtml(r.body) : { date: null, method: 'html-error' }), status: r.status };
 }
 
+function writeCache(cache) {
+  fs.mkdirSync(DATA, { recursive: true });
+  fs.writeFileSync(`${CACHE}.tmp`, JSON.stringify(cache));
+  fs.renameSync(`${CACHE}.tmp`, CACHE);
+}
+
 function readCache() {
   try {
     return JSON.parse(fs.readFileSync(CACHE, 'utf8'));
@@ -153,10 +161,11 @@ function readCache() {
 
 /**
  * Real posting dates for many job URLs.
- * opts: seconds (time budget, default 900), perHost (in flight per website, 2), workers (48), timeoutMs.
+ * opts: seconds (time budget, default 600), perHost (in flight per website at first, 2), maxPerHost (8),
+ *   workers (48), timeoutMs (12000).
  * Returns { dates: Map(url -> { date, method }), stats }. URLs without a found date are absent.
  */
-export async function realDates(urls, { seconds = 900, perHost = 2, workers = 48, timeoutMs = 20000 } = {}) {
+export async function realDates(urls, { seconds = 600, perHost = 2, maxPerHost = 8, workers = 48, timeoutMs = 12000 } = {}) {
   const stats = { checked: 0, cached: 0, found: 0, skipped: 0, requests: 0, r429: 0, r403: 0, blockedHosts: {}, timedOut: false };
   const cache = readCache();
   const dates = new Map();
@@ -175,6 +184,7 @@ export async function realDates(urls, { seconds = 900, perHost = 2, workers = 48
     const v = { date, method };
     dates.set(url, v);
     cache[url] = v;
+    dirty = true;
     stats.found++;
   };
 
@@ -192,7 +202,14 @@ export async function realDates(urls, { seconds = 900, perHost = 2, workers = 48
   const bulkQ = [...groups.values()];
   const busy = {};
   const bad = {};
+  const limit = {}; // in flight allowed per host: grows while the host answers fine
+  const good = {};
+  const cap = (h) => limit[h] ?? perHost;
   let stop = false;
+  let dirty = false;
+  const flush = () => { if (dirty) { dirty = false; try { writeCache(cache); } catch { /* next flush */ } } };
+  const saver = setInterval(flush, 15000);
+  process.on('exit', flush);
 
   const bulkWorker = async () => {
     while (bulkQ.length && !stop) {
@@ -208,7 +225,7 @@ export async function realDates(urls, { seconds = 900, perHost = 2, workers = 48
   };
   const jobWorker = async () => {
     while ((jobQ.length || bulkQ.length) && !stop) {
-      const i = jobQ.findIndex((u) => (busy[new URL(u).hostname] || 0) < perHost);
+      const i = jobQ.findIndex((u) => { const h = new URL(u).hostname; return (busy[h] || 0) < cap(h); });
       if (i < 0) { await new Promise((r) => setTimeout(r, 50)); continue; }
       const url = jobQ.splice(i, 1)[0];
       const h = new URL(url).hostname;
@@ -216,9 +233,16 @@ export async function realDates(urls, { seconds = 900, perHost = 2, workers = 48
       busy[h] = (busy[h] || 0) + 1;
       try {
         const r = await perJob(get, url);
-        bad[h] = r.status === 429 || r.status === 403 ? (bad[h] || 0) + 1 : 0;
+        if (r.status === 429 || r.status === 403) {
+          bad[h] = (bad[h] || 0) + 1;
+          limit[h] = Math.max(1, Math.floor(cap(h) / 2));
+          good[h] = 0;
+        } else {
+          bad[h] = 0;
+          if ((good[h] = (good[h] || 0) + 1) >= 4 && cap(h) < maxPerHost) { limit[h] = cap(h) + 1; good[h] = 0; }
+        }
         if (r.date) found(url, r.date, r.method);
-        else if (r.status === 200) cache[url] = { none: new Date().toISOString() };
+        else if (r.status === 200) { cache[url] = { none: new Date().toISOString() }; dirty = true; }
       } catch { /* timeout or network error: not cached, tried again next run */ }
       finally { busy[h]--; }
     }
@@ -229,7 +253,9 @@ export async function realDates(urls, { seconds = 900, perHost = 2, workers = 48
     new Promise((r) => (timer = setTimeout(() => { stats.timedOut = true; stop = true; r(); }, seconds * 1000))),
   ]);
   clearTimeout(timer);
-  fs.mkdirSync(DATA, { recursive: true });
-  fs.writeFileSync(CACHE, JSON.stringify(cache));
+  clearInterval(saver);
+  process.off('exit', flush);
+  dirty = true;
+  flush();
   return { dates, stats };
 }

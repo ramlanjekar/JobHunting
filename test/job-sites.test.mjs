@@ -14,7 +14,7 @@ test('jobspy request: defaults, google term, linkedin cap', () => {
   assert.equal(r.searches[1].is_remote, true);
   assert.equal(r.searches[0].results_wanted, undefined); // other sites keep the default 200
   assert.equal(r.site_caps.linkedin, 50);
-  assert.equal(r.delay_seconds, 8);
+  assert.deepEqual(r.site_pace, { linkedin: { delay_seconds: 20 } });
   assert.equal(r.site_timeout, 60);
 });
 

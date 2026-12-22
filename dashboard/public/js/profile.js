@@ -14,7 +14,7 @@ VIEWS.profile = () => {
   const c = P.candidate;
   const miss = new Set(P.missing.map((m) => m.key));
   $('#v-profile').innerHTML = `
-    <div class="ph"><div><div class="kicker">profiles/${esc(P.name)}</div><h1>Profile &amp; answers</h1>
+    <div class="ph"><div><div class="kicker">profile ${esc(P.name)}</div><h1>Profile &amp; answers</h1>
       <div class="sub">What forms are filled with. Anything not here stops the apply queue and asks you once; tick “save” and it never asks again.</div></div>
       <div class="acts"><button class="btn" data-pa="new">+ New profile</button></div></div>
     <div class="grid3" style="margin-bottom:18px">
@@ -28,17 +28,17 @@ VIEWS.profile = () => {
         <div class="note" style="margin-bottom:10px">${P.missing.length ? 'Forms often ask these. Fill them so the queue doesn’t stop.' : 'All the usual facts are filled in.'}</div>
         <div class="chips">${P.missing.map((m) => `<button class="chip neg" data-edit-cand="${m.key}">${esc(m.label)} →</button>`).join('')}</div>
       </div></div>
-      <div class="card"><div class="card-h"><h3>Targeting</h3><span class="mono muted">profile.yml</span></div><div class="card-b">
+      <div class="card"><div class="card-h"><h3>Targeting</h3></div><div class="card-b">
         <dl class="kv"><dt>Roles</dt><dd>${esc((P.target.roles || []).join(', ') || '—')}</dd><dt>Work mode</dt><dd>${esc(P.target.work_mode || '—')}</dd><dt>Min salary</dt><dd>${esc(P.target.min_salary_lpa || '—')} LPA</dd><dt>Blocklist</dt><dd>${esc(P.blocklist.join(', ') || '—')}</dd></dl>
       </div></div>
     </div>
     <div class="grid2">
-      <div class="card"><div class="card-h"><h3>Details for forms</h3><span class="mono muted">profile.yml → candidate</span></div><div class="card-b">
+      <div class="card"><div class="card-h"><h3>Details for forms</h3></div><div class="card-b">
         ${CAND.map(([k, l]) => S.editCand === k
           ? `<div class="cand"><span class="k">${l}</span><input data-k="cand-${k}" value="${esc(c[k])}" autofocus><span style="display:flex;gap:4px"><button class="iconbtn" data-pa="cand-save" data-key="${k}" title="Save">✓</button><button class="iconbtn" data-pa="cand-cancel" title="Cancel">✕</button></span></div>`
           : `<div class="cand ${miss.has(k) ? 'miss' : ''}"><span class="k">${l}</span><span class="v">${esc(c[k]) || (miss.has(k) ? 'not set' : '<span class="muted">—</span>')}</span><button class="btn sm ghost" data-edit-cand="${k}">Edit</button></div>`).join('')}
       </div></div>
-      <div class="card"><div class="card-h"><h3>Saved answers</h3><span class="mono muted">answers.yml · ${P.answers.length}</span></div><div class="card-b">
+      <div class="card"><div class="card-h"><h3>Saved answers</h3><span class="mono muted">${P.answers.length}</span></div><div class="card-b">
         <div class="ans" style="grid-template-columns:1fr 1.2fr 110px;padding-top:0"><input data-k="na-q" placeholder="question phrase(s), a | b" class="sel"><input data-k="na-a" placeholder="answer" class="sel"><button class="btn sm primary" data-pa="ans-add">Add</button></div>
         ${P.answers.map((a, i) => S.editAns === i
           ? `<div class="ans"><input data-k="ea-q-${i}" class="sel" value="${esc(a.q.join(' | '))}"><input data-k="ea-a-${i}" class="sel" value="${esc(a.a)}"><span style="display:flex;gap:4px"><button class="btn sm primary" data-pa="ans-save" data-i="${i}">Save</button><button class="btn sm ghost" data-pa="ans-cancel">✕</button></span></div>`
@@ -50,7 +50,7 @@ VIEWS.profile = () => {
 
 export function newProfileDialog() {
   dialog({
-    title: 'New profile', kicker: 'profiles/&lt;name&gt;',
+    title: 'New profile',
     body: `<div class="note">One profile per person. Starts from profiles/example; then upload a résumé and fill in the details.</div><div class="field"><label>Name (lower-case, no spaces)</label><input id="npName" placeholder="e.g. asha"></div>`,
     actions: [{ label: 'Cancel' }, { label: 'Create', cls: 'primary', onClick: async (m) => ((await act('/api/profile/new', { name: $('#npName', m).value.trim() }, 'Profile created')) ? show('profile') : false) }],
   });

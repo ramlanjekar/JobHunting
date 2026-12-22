@@ -1,12 +1,11 @@
-// Job descriptions, fetched once and kept in data/jd-cache/ (one JSON file per posting URL).
+// Job descriptions, read by the scan and kept in data/jd-cache/ (one JSON file per posting URL).
 //
 // Where the text comes from, by source:
 //   greenhouse, ashby, lever, workable, wellfound, internshala, hackernews, company sites: the posting page
 //     (its JSON-LD JobPosting when the page is rendered by script), fetched here.
 //   jobspy:indeed, jobspy:linkedin: these sites refuse plain fetches (Cloudflare, script-only pages, sign-in
 //     walls), so their text is saved by the scan itself (JobSpy returns it; config/jobspy.yml keep_description).
-//   jobspy:naukri: JobSpy returns the text when asked (site_options.naukri.fetch_description). Older Naukri jobs
-//     without it: `npm run jd:naukri` reads the page in a visible browser window (src/lib/naukri-jd.mjs).
+//   jobspy:naukri: JobSpy returns the text (site_options.naukri.fetch_description).
 //   A job with no text is scored from its title and details.
 // A failed fetch is remembered for RETRY_DAYS so a batch never hammers a site that said no.
 import fs from 'node:fs';
@@ -43,7 +42,7 @@ export function scanOnly(job) {
 }
 
 /**
- * The description for a pipeline job: { text, from } where from is cache | fetch | scan | none.
+ * The description for a pipeline job, from the web when it isn't saved yet (only the scan calls this): { text, from } where from is cache | fetch | scan | none.
  * deps.fetchText (tests) replaces the network.
  */
 export async function getJd(job, deps = {}) {
@@ -52,12 +51,13 @@ export async function getJd(job, deps = {}) {
   if (scanOnly(job)) return { text: '', from: 'none', why: hit?.error || 'site refuses plain fetches; the next scan saves it' };
   if (hit?.error && Date.now() - Date.parse(hit.at) < RETRY_DAYS * 86400000) return { text: '', from: 'none', why: hit.error };
   try {
-    const text = String(await (deps.fetchText || fetchJobText)(job.url)).trim();
+    const text = String(await (deps.fetchText || fetchJobText)(job.url, { gapMs: deps.gapMs })).trim();
     if (text.length < 200) throw new Error('the page had almost no text');
     saveJd(job.url, text, 'fetch');
     return { text, from: 'fetch' };
   } catch (e) {
-    saveMiss(job.url, e.message);
+    // "Too many requests", a server error or a timeout is about the site right now, not the job: the next scan tries again.
+    if (!(e.status === 429 || e.status >= 500 || /^timeout|fetch failed/.test(e.message))) saveMiss(job.url, e.message);
     return { text: '', from: 'none', why: e.message };
   }
 }

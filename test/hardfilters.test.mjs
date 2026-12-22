@@ -6,8 +6,8 @@ import path from 'node:path';
 
 // Keep the verdict cache out of the real data folder.
 process.env.JH_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'jh-hard-'));
-const { buildHardFilter, detectLang, filtersOff, active, resetVerdicts, HARD_KEYS } = await import('../src/lib/hardfilters.mjs');
-const { classify } = await import('../dashboard/lib/lists.mjs');
+const { buildHardFilter, buildCheapFilter, detectLang, filtersOff, active, resetVerdicts, HARD_KEYS } = await import('../src/lib/hardfilters.mjs');
+const { listJobs } = await import('../dashboard/lib/lists.mjs');
 
 const search = { location: { any: true }, salary: { min_lpa: 18, keep_missing: true }, max_posting_age_days: 30 };
 const row = (o = {}) => ({ id: '1', region: 'india', company: 'Acme', title: 'AI Engineer', location: 'Pune', workplace: '', lpa: '', salary: '', posted: '', url: `https://acme.example/jobs/${Math.random()}`, ...o });
@@ -43,21 +43,32 @@ test('hard filters: description rules fire with evidence, and a job gets checked
   assert.match(drops.find((d) => d.key === 'experience').evidence, /3\+ years/);
 });
 
-test('hard filters: switched-off filters stop counting, and classify puts the job back in Basic', () => {
+test('hard filters: switched-off filters stop counting, and the job is back on the list', () => {
   resetVerdicts();
   const texts = {};
   const r = row({ lpa: '10' });
   texts[r.url] = 'Requirements:\nMinimum 5 years of experience in backend development.';
   const hard = buildHardFilter(search, withText(texts))(r);
   assert.deepEqual(keys(hard), ['experience', 'salary']);
-  const lists = { india: { basic: { join: 'all', rules: [] }, advanced: { join: 'all', rules: [] } } };
-  const job = { ...r, hard };
-  assert.equal(classify([job], lists)[0].inBasic, false);
-  assert.equal(classify([job], lists, ['experience'])[0].inBasic, false);
-  const [back] = classify([job], lists, ['experience', 'salary']);
-  assert.equal(back.inBasic, true);
-  assert.equal(back.basicRule, true);
+  const listed = (off) => listJobs([r], { search: { ...search, filters_off: off }, deps: withText(texts) })[0].listed;
+  assert.deepEqual([listed([]), listed(['experience']), listed(['experience', 'salary'])], [false, false, true]);
   assert.deepEqual(active(hard, ['salary']).map((d) => d.key), ['experience']);
+});
+
+test('cheap filter: title words, drop and keep_if; unknown salary, date and place are kept; no description needed', () => {
+  const s = { ...search, title: { positive: ['Engineer', 'Developer'], negative: ['word:Java', 'word:Women'], drop: ['word:Mobile', 'word:Security'], keep_if: ['PHP', 'word:Web'] }, location: { any: false, cities: ['Pune'], keep_unknown_location: true, remote: { allow: true } } };
+  const f = buildCheapFilter(s);
+  assert.deepEqual(f(row({ location: '' })), []);
+  assert.deepEqual(keys(f(row({ title: 'Data Analyst' }))), ['title']);
+  assert.deepEqual(keys(f(row({ title: 'Java Developer' }))), ['title']);
+  assert.deepEqual(keys(f(row({ title: 'JavaScript Developer' }))), []);
+  assert.deepEqual(keys(f(row({ title: "Women's Drive: ML Engineer" }))), ['title']);
+  assert.deepEqual(keys(f(row({ title: 'Mobile Engineer' }))), ['title']);
+  assert.deepEqual(keys(f(row({ title: 'Web & Mobile Engineer' }))), []);
+  assert.deepEqual(keys(f(row({ title: 'PHP Developer, Security' }))), []);
+  assert.deepEqual(keys(f(row({ location: 'Delhi', lpa: '3' }))), ['location', 'salary']);
+  assert.deepEqual(keys(f(row({ lpa: '18' }))), []);
+  assert.deepEqual(keys(f(row({ lpa: '0' }))), [], 'a blank salary field');
 });
 
 test('hard filters: filters_off keeps only known keys', () => {
@@ -94,4 +105,23 @@ test('hard filters: a description rule that throws keeps the job and is logged o
   const log = fs.readFileSync(path.join(process.env.JH_DATA, 'activity.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const crashes = log.filter((e) => /experience/.test(e.text) && /boom/.test(e.text));
   assert.equal(crashes.length, 1);
+});
+
+test('hard filters: title rules drop named titles, never a keep_if one, and match whole words where asked', () => {
+  resetVerdicts();
+  const title = { drop: ['Salesforce', 'C++', 'word:Rust', 'word:Scala', 'Embedded'], keep_if: ['PHP', 'Full Stack', 'Full-Stack'] };
+  const f = buildHardFilter({ ...search, title }, withText({}));
+  assert.deepEqual(keys(f(row({ title: 'Salesforce Technical Architect' }))), ['title']);
+  assert.deepEqual(keys(f(row({ title: 'Senior Software Engineer ( C++ Developer )' }))), ['title']);
+  assert.deepEqual(keys(f(row({ title: 'Senior Backend Engineer (Rust, Knowledge Graphs)' }))), ['title']);
+  // keep_if wins over drop
+  assert.deepEqual(keys(f(row({ title: 'Full-Stack Embedded Dashboard Developer' }))), []);
+  assert.deepEqual(keys(f(row({ title: 'PHP Developer (Salesforce integrations)' }))), []);
+  // whole words: "Trusted" is not Rust, "Scalability" is not Scala
+  assert.deepEqual(keys(f(row({ title: 'Staff Backend Engineer, Trusted Agentic Development' }))), []);
+  assert.deepEqual(keys(f(row({ title: 'Principal Engineer, Enterprise Scalability' }))), []);
+  // no title rules: nothing dropped, and the switch can turn it off
+  assert.deepEqual(keys(buildHardFilter(search, withText({}))(row({ title: 'Salesforce Architect' }))), []);
+  assert.ok(HARD_KEYS.includes('title'));
+  assert.deepEqual(filtersOff({ filters_off: ['title'] }), ['title']);
 });

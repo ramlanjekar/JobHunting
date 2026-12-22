@@ -29,11 +29,16 @@ weights:
   discrepancy: 0.5
 # Description kept per job: the opening lines and the requirements / qualifications part, up to this length.
 max_description_chars: 3500
-# Requests to Claude at the same time, and description downloads at the same time.
-parallel: 3
-fetch_parallel: 6
-# Naukri descriptions come with the scan (config/jobspy.yml: site_options.naukri.fetch_description). For older
-# Naukri jobs without one, true opens them one at a time in a visible browser window before scoring
-# (src/lib/naukri-jd.mjs; `npm run jd:naukri` does the same by hand). naukri_delay_ms: pause between pages.
-naukri_browser: false
-naukri_delay_ms: 5000
+# Requests to Claude at the same time. (Descriptions are read by the scan: config/scan-settings.yml `descriptions`.)
+parallel: 5
+
+# Title triage (src/lib/triage.mjs), before scoring a panel in `regions` that holds more than max_jobs jobs:
+# the model reads the panel's DISTINCT titles with how many jobs carry each (most common first) and the profile,
+# and picks the titles worth a full score, best first; code keeps picks while their jobs add up to <= max_jobs.
+# Only those jobs are scored. Last result: data/profiles/<name>/title-triage-<region>.json.
+# `npm run score -- --region world --triage-only` shows what it would pick without scoring.
+title_triage:
+  model: haiku
+  effort: high
+  max_jobs: 500
+  regions: [world]

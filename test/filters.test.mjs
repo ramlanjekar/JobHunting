@@ -77,3 +77,16 @@ test('salary: 18 LPA floor by the top of the range; a monthly figure from a boar
   assert.equal(plausibleLpa(25, 'jobspy:indeed'), 25);
   assert.equal(plausibleLpa(null, 'jobspy:indeed'), null);
 });
+
+test('a figure that cannot be the yearly salary counts as unknown', () => {
+  const fx = { INR: 1, USD: 88, EUR: 100, GBP: 117 };
+  const lpa = (salary, o = {}) => { const j = { salary, source: 'jobspy:indeed', ...o }; buildSalaryFilter({ min_lpa: 18, fx_to_inr: fx })(j); return j.lpa; };
+  assert.equal(toLpa({ min: 1000, max: 3000, currency: 'GBP' }, fx), null);
+  assert.equal(toLpa({ min: 0, max: 0, currency: 'INR' }, fx), null);
+  assert.equal(toLpa({ max: 18000, currency: 'USD' }, fx), 15.8);
+  const small = { min: 78000, max: 108000, currency: 'INR' };
+  assert.equal(lpa(small, { description: 'Competitive salary (€6,500 - €9,000 gross)' }), null);
+  assert.equal(lpa(small, { description: 'Our product handles $ and more' }), 13.2, 'read as monthly');
+  assert.equal(lpa(small), 13.2);
+  assert.equal(lpa({ min: 400000, max: 600000, currency: 'INR' }, { description: 'We raised $20M' }), 6, 'a normal Indian salary stays');
+});

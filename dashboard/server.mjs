@@ -7,18 +7,24 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
-import { readTsv, writeTsv, nextId, today, ROOT, DATA, useProfile } from '../src/lib/store.mjs';
+import { readTsv, writeTsv, nextId, today, ROOT, DATA, useProfile, files, pipelineFiles } from '../src/lib/store.mjs';
 import { listProfiles, loadProfile, saveAnswer, removeAnswer, loadSoftFilters, PROFILES } from '../src/lib/profile.mjs';
 import { trackFromPipeline, normalizeState, STATES } from '../src/tracker.mjs';
 import { regionOf } from '../src/lib/filters.mjs';
 import { findAnswer } from '../src/apply/autoplan.mjs';
+import crypto from 'node:crypto';
 import { F, settings, saveSettings, subscribe, emit, log, activity, notes, setNote } from './lib/state.mjs';
-import { fitScores as storedFits, needsScore } from '../src/lib/fit.mjs';
+import { fitScores as storedFits, needsScore, FIT_FILE } from '../src/lib/fit.mjs';
+import { SKIP_REASONS, addSkips, cleanReason, readSkips, reasonText, removeSkips } from '../src/lib/skips.mjs';
+import { CLOSED_FILE } from '../src/lib/closed.mjs';
+import { searchRel } from '../src/lib/settings.mjs';
 // A score from an older prompt, or a title-only one whose description a scan has since saved, is marked stale:
 // it still shows, and the button scores it again.
-const fitScores = (profile) => new Proxy(storedFits(profile), { get: (o, url) => (o[url] && needsScore(o[url], url) ? { ...o[url], stale: true } : o[url]) });
+const fitScores = (profile, pipeline, roles) => new Proxy(shareScores(storedFits(profile), pipeline, roles), { get: (o, url) => (o[url] && needsScore(o[url], url) ? { ...o[url], stale: true } : o[url]) });
+import { roleIndex, shareScores, sameOpening, pageGone, SENT_STATES } from '../src/lib/roles.mjs';
+import { allPlaces } from './public/js/group.js';
 import * as scorer from './lib/score.mjs';
-import { loadLists, saveLists, listJobs, FIELDS, OPS } from './lib/lists.mjs';
+import { listJobs } from './lib/lists.mjs';
 import { searchConfig, saveSearchConfig, sources, toggleSource, addCompany, setCandidate, filtersOffNow, saveFiltersOff } from './lib/configs.mjs';
 import { HARD_FILTERS } from '../src/lib/hardfilters.mjs';
 import { runScan, stopScan, scanState } from './lib/scan.mjs';
@@ -55,31 +61,58 @@ function loadAnswersRaw(file) {
   } catch { return []; }
 }
 
-function bootstrap() {
-  const st = settings();
-  const profile = st.profile;
-  const fits = fitScores(profile);
-  const lists = loadLists();
+/** The jobs as the page shows them: listed, with their role, and with where each stands (view). */
+function pageJobs(pipeline, apps, profile) {
   const nts = notes();
+  const why = new Map();
+  try { for (const e of readSkips(profile)) for (const u of e.urls || []) why.set(u, reasonText(e)); } catch { /* damaged file: the lists still show */ }
   const q = runner.queue();
   const activeByJob = Object.fromEntries(q.items.filter((i) => i.profile === profile && ACTIVE.includes(i.state)).map((i) => [i.jobId, i]));
-  const pipeline = readTsv('pipeline');
-  const regionByUrl = Object.fromEntries(pipeline.map((r) => [r.url, r.region === 'india' ? 'india' : 'world']));
-  const apps = readTsv('applications')
-    .filter((a) => !profile || !a.profile || a.profile === profile)
-    .map((a) => ({ ...a, region: regionByUrl[a.url] || (regionOf({ location: a.location, source: '' }) === 'india' ? 'india' : 'world'), pipelineId: pipeline.find((r) => r.url === a.url)?.id || null }));
+  const roles = roleIndex(pipeline);
   const appByUrl = Object.fromEntries(apps.map((a) => [a.url, a]));
-  const jobs = listJobs(pipeline, { profile, fits, lists }).map((j) => {
+  // Applied to one posting = the whole role is done, for later scans' postings of it too (until REOPEN_DAYS).
+  const sentByRole = new Map();
+  for (const r of pipeline) { const a = appByUrl[r.url]; if (a && SENT_STATES.has(a.status) && !(sentByRole.get(roles.get(r.id))?.date > a.date)) sentByRole.set(roles.get(r.id), a); }
+  return listJobs(pipeline, { profile, fits: fitScores(profile, pipeline, roles) }).map((j) => {
     const app = appByUrl[j.url];
     const qi = activeByJob[j.id];
-    const view = j.status === 'skipped' ? 'skipped' : qi ? 'queued' : app && !['Evaluated', 'SoftFailed'].includes(app.status) ? 'applied' : app ? 'evaluated' : 'new';
-    return { ...j, note: nts[j.id] || '', view, queueState: qi?.state || null, app: app ? { id: app.id, status: app.status } : null };
+    const role = roles.get(j.id);
+    const sent = sentByRole.get(role);
+    const via = sent && (sent === app || sameOpening(j, sent)) ? sent : null;
+    const view = j.status === 'skipped' ? 'skipped' : qi ? 'queued' : via || (app && !['Evaluated', 'SoftFailed'].includes(app.status)) ? 'applied' : app ? 'evaluated' : 'new';
+    return { ...j, role, gone: !role.startsWith('job:') && pageGone(j), note: nts[j.id] || '', skipWhy: view === 'skipped' ? why.get(j.url) || '' : '', view, queueState: qi?.state || null, app: app ? { id: app.id, status: app.status } : null, appliedVia: via && via !== app ? { status: via.status, location: via.location } : null };
   });
+}
+
+// The job list is the slow part (every row through every filter) and by far the biggest, while most updates (a log line, a
+// queue step) don't touch it. So it is built again only when something it is made from changed.
+let built = { key: '', jobs: [] };
+function jobsNow(pipeline, apps, profile) {
+  const at = (f) => { try { const s = fs.statSync(f); return `${s.mtimeMs}:${s.size}`; } catch { return ''; } };
+  const inputs = [...Object.values(pipelineFiles()), files().applications, F.notes, path.join(path.dirname(F.notes), 'skip-reasons.json'), FIT_FILE, CLOSED_FILE, path.join(ROOT, 'config/scoring.yml'), path.join(ROOT, searchRel(profile || 'example', 'search.yml')), path.join(ROOT, searchRel('example', 'search.yml'))];
+  const queue = runner.queue().items.map((i) => [i.profile, i.jobId, i.state]);
+  const key = crypto.createHash('sha1').update(JSON.stringify([profile, today(), jobsStale, inputs.map(at), queue])).digest('hex');
+  if (key !== built.key) built = { key, jobs: pageJobs(pipeline, apps, profile) };
+  return built;
+}
+let jobsStale = Date.now(); // new with every start of the server (the code may have changed) and raised when a scan ends (it may have saved descriptions only)
+
+/** have: the job list version the page already holds; the list is left out when that is still the current one. */
+function bootstrap({ have } = {}) {
+  const st = settings();
+  const profile = st.profile;
+  const q = runner.queue();
+  const pipeline = readTsv('pipeline');
+  const byUrl = new Map(pipeline.map((r) => [r.url, r]));
+  const apps = readTsv('applications')
+    .filter((a) => !profile || !a.profile || a.profile === profile)
+    .map((a) => ({ ...a, region: byUrl.get(a.url)?.region || regionOf({ location: a.location, source: '' }), pipelineId: byUrl.get(a.url)?.id || null }));
+  const { key, jobs } = jobsNow(pipeline, apps, profile);
   const scan = scanState();
   return {
     today: today(), settings: st, profile, profiles: listProfiles(), states: STATES,
-    jobs, apps, runs: readTsv('runs').reverse(), scan: { running: scan.running, lines: scan.lines.slice(-200), last: scan.last },
-    lists, fields: FIELDS, ops: OPS, search: searchConfig(), hardFilters: HARD_FILTERS, filtersOff: filtersOffNow(), sources: sources(scan.last),
+    jobsVersion: key, jobs: have === key ? undefined : jobs, apps, runs: readTsv('runs').reverse(), scan: { running: scan.running, lines: scan.lines.slice(-200), last: scan.last },
+    search: searchConfig(), hardFilters: HARD_FILTERS, filtersOff: filtersOffNow(), skipReasons: SKIP_REASONS, sources: sources(scan.last),
     queue: q, window: runner.windowInfo(), activity: activity(300), profileInfo: profileInfo(profile), scoring: scorer.state(),
   };
 }
@@ -95,8 +128,14 @@ const pipelineSet = (ids, status) => {
 const need = (cond, msg) => { if (!cond) throw new Error(msg); };
 const prof = () => { const p = settings().profile; need(p, 'No profile yet: create one on the Profile page'); return p; };
 
+/** Jobs the page may still skip: not applied to, not in the queue (either can change while the Skip dialog is open). */
+function skippable(pipeline, profile) {
+  const apps = readTsv('applications').filter((a) => !a.profile || a.profile === profile);
+  return new Set(jobsNow(pipeline, apps, profile).jobs.filter((j) => j.view === 'new' || j.view === 'evaluated').map((j) => j.id));
+}
+
 const ROUTES = {
-  'GET /api/bootstrap': () => bootstrap(),
+  'GET /api/bootstrap': bootstrap,
 
   'POST /api/profile/select': ({ name }) => { need(listProfiles().includes(name), `No profile ${name}`); saveSettings({ profile: name }); useProfile(name); log('you', `Switched to profile ${name}`); changed('profile'); },
   'POST /api/profile/new': ({ name }) => {
@@ -130,13 +169,51 @@ const ROUTES = {
   'POST /api/answers/delete': ({ phrases }) => { removeAnswer(loadProfile(prof()), phrases); log('you', `Deleted saved answer “${[].concat(phrases).join(' | ')}”`); changed('answers'); },
   'POST /api/cv/extract': () => runCvExtract(prof()),
 
-  'POST /api/jobs/skip': ({ ids }) => { const n = pipelineSet(ids, 'skipped'); log('you', `Skipped ${n} job${n === 1 ? '' : 's'} (#${ids.join(', #')})`); changed('jobs'); },
-  'POST /api/jobs/unskip': ({ ids }) => { const n = pipelineSet(ids, 'new'); log('you', `Restored ${n} skipped job${n === 1 ? '' : 's'}`); changed('jobs'); },
-  'POST /api/jobs/evaluate': ({ ids }) => {
+  // jobs: one list of posting ids per role. codes / note: why (src/lib/skips.mjs); both may be left out.
+  'POST /api/jobs/skip': ({ jobs, codes, note }) => {
+    need(Array.isArray(jobs) && jobs.length, 'Pick at least one job');
     const p = prof();
-    for (const id of ids) trackFromPipeline(String(id), 'Evaluated', '', p);
-    log('you', `Marked ${ids.length} job${ids.length === 1 ? '' : 's'} as Evaluated`);
+    const pipeline = readTsv('pipeline');
+    const byId = new Map(pipeline.map((r) => [r.id, r]));
+    const ok = skippable(pipeline, p);
+    const roles = jobs.map((ids) => [].concat(ids).map(String).filter((id) => ok.has(id)).map((id) => byId.get(id))).filter((rows) => rows.length);
+    need(roles.length, 'Nothing to skip: already skipped, applied or in the queue');
+    const reason = cleanReason({ codes, note });
+    if (reason) addSkips(p, roles, reason);
+    pipelineSet(roles.flat().map((r) => r.id), 'skipped');
+    log('you', `Skipped ${roles.length} job${roles.length === 1 ? '' : 's'} (${roles.slice(0, 5).map((rows) => rows[0].company).join(', ')}${roles.length > 5 ? '…' : ''})${reason ? `: ${reasonText(reason)}` : ''}`);
     changed('jobs');
+    return { skipped: roles.length };
+  },
+  'POST /api/jobs/unskip': ({ ids }) => { const p = prof(); const back = new Set(ids.map(String)); removeSkips(p, readTsv('pipeline').filter((r) => back.has(r.id)).map((r) => r.url)); const n = pipelineSet(ids, 'new'); log('you', `Restored ${n} skipped job${n === 1 ? '' : 's'}`); changed('jobs'); },
+  // Applied outside the dashboard: straight to Applications, out of the lists and the queue. Nothing is sent.
+  // A grouped role comes as { id, ids: [every country's posting] }: one application that names all the countries.
+  'POST /api/jobs/applied': ({ jobs }) => {
+    need(jobs?.length, 'Pick at least one job');
+    const p = prof();
+    const pipeline = readTsv('pipeline');
+    const byId = new Map(pipeline.map((r) => [r.id, r]));
+    for (const j of jobs) need(byId.has(String(j.id)), `No job #${j.id}`);
+    const roles = roleIndex(pipeline);
+    const done = new Set(jobs.map((j) => roles.get(String(j.id))));
+    runner.dropJobs(pipeline.filter((r) => done.has(roles.get(r.id))).map((r) => r.id), p);
+    const sent = new Set(readTsv('applications').filter((a) => (a.profile || '') === p && SENT_STATES.has(a.status)).map((a) => a.url));
+    const names = [];
+    for (const { id, ids } of jobs) {
+      const job = byId.get(String(id));
+      if (sent.has(job.url)) continue; // already applied, or further on (Interview...): leave its status alone
+      const places = ids?.length > 1 ? allPlaces(ids.map((x) => byId.get(String(x))).filter(Boolean)) : [];
+      const app = trackFromPipeline(job.id, 'Applied', places.length > 1 ? 'marked Applied by you; which location not recorded' : 'marked Applied by you', p);
+      if (places.length > 1) {
+        const apps = readTsv('applications');
+        apps.find((a) => a.id === String(app.id)).location = places.join(' · ');
+        writeTsv('applications', apps);
+      }
+      names.push(job.company);
+    }
+    if (names.length) log('you', `Marked ${names.length} job${names.length === 1 ? '' : 's'} as Applied (${names.join(', ')})`);
+    changed('jobs');
+    return { applied: names.length };
   },
   'POST /api/jobs/note': ({ id, text }) => { setNote(String(id), String(text || '').trim()); changed('jobs'); },
 
@@ -196,19 +273,12 @@ const ROUTES = {
     changed('apps');
   },
 
-  'POST /api/lists': (lists) => { const out = saveLists(lists); log('you', 'Saved region list rules (lists.yml)'); changed('lists'); return out; },
-  'POST /api/lists/preview': (lists) => {
-    const fits = fitScores(settings().profile);
-    const jobs = listJobs(readTsv('pipeline').filter((r) => r.status !== 'skipped'), { profile: settings().profile, fits, lists: { india: lists.india, world: lists.world } });
-    const c = (r) => ({ basic: jobs.filter((j) => j.region === r && j.inBasic).length, advanced: jobs.filter((j) => j.region === r && j.inAdvanced).length, total: jobs.filter((j) => j.region === r).length });
-    return { india: c('india'), world: c('world') };
-  },
   // Hard filters switched on or off from the Jobs page; the page reloads its lists with them ("Refresh list").
   'POST /api/filters/hard': ({ off }) => {
     const out = saveFiltersOff([].concat(off || []).map(String));
     const names = (keys) => keys.map((k) => HARD_FILTERS.find((f) => f.key === k)?.label || k).join(', ');
     log('you', out.length ? `Hard filters switched off: ${names(out)}` : 'All hard filters on');
-    changed('lists');
+    changed('filters');
     return { off: out };
   },
   'POST /api/search': (cfg) => { const out = saveSearchConfig(cfg); log('you', 'Saved scan filters (search.yml)'); changed('search'); return out; },
@@ -217,16 +287,10 @@ const ROUTES = {
   'POST /api/score/run': ({ region, ids }) => scorer.start({ profile: prof(), region: region === 'world' ? 'world' : 'india', ids: [].concat(ids || []).map(String) }),
   'POST /api/score/stop': () => { scorer.stop(); },
 
-  'POST /api/scan/run': (o) => { runScan(o, () => {}); },
+  'POST /api/scan/run': (o) => { runScan(o, () => { jobsStale++; }); },
   'POST /api/scan/stop': () => { stopScan(); },
   'POST /api/sources/toggle': ({ id, on }) => { toggleSource(id, on); log('you', `${on ? 'Turned on' : 'Turned off'} source ${id.replace('board:', '')}`); changed('sources'); },
   'POST /api/companies/add': (c) => { addCompany(c); log('you', `Added ${c.name} to companies.yml`); changed('sources'); },
-  'POST /api/settings': (patch) => {
-    const allowed = {};
-    if ('scoreAfterScan' in patch) allowed.scoreAfterScan = !!patch.scoreAfterScan;
-    saveSettings(allowed);
-    changed('settings');
-  },
 };
 
 let cvRun = null;

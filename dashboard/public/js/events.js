@@ -1,21 +1,21 @@
 // Every DOM event handler for the page, plus global search.
-import { $, $$, RPILL, VIEWS, esc, plural } from './core.js';
+import { $, RPILL, VIEWS, esc } from './core.js';
 import { D, S, act, load, toast } from './store.js';
-import { jobPill, myQueue, selectable } from './derive.js';
+import { jobPill, myQueue, pick, pickedRows, rowOf, selectable } from './derive.js';
+import { groupRows, membersOf } from './group.js';
 import { preserve, render, show } from './render.js';
 import { exportCsv, hardDraft, refreshHard, rowsFor, startScoring, syncBulk } from './jobs.js';
-import { closeAll, closeMenus, confirmApply, renderDrawer } from './dialogs.js';
+import { closeAll, closeMenus, confirmApply, markApplied, postingsDialog, queueRows, renderDrawer, skipDialog } from './dialogs.js';
 import { confirmQueued, queueAction } from './queue.js';
 import { addAppDialog, appDialog } from './apps.js';
-import { filtersChanged, nodeAt } from './filters.js';
+import { filtersChanged } from './filters.js';
 import { addCompanyDialog } from './scan.js';
 import { newProfileDialog } from './profile.js';
-import { addRef, openChat, renderChat, sendChat } from './chat.js';
 
 const NEXT = Symbol('not handled'); // a click section returns this when the click is not one of its own
 
 function clickChrome(t) {
-  if (!t.closest('.menu') && !t.closest('#profileSw') && !t.closest('#colBtn') && !t.closest('#refBtn') && !t.closest('.gsearch')) closeMenus();
+  if (!t.closest('.menu') && !t.closest('#profileSw') && !t.closest('.gsearch')) closeMenus();
   if (t.closest('#profileSw') && !t.closest('.menu')) {
     const m = $('#profileMenu');
     m.innerHTML = D.profiles.map((p) => `<button data-profile="${esc(p)}">${p === D.profile ? '● ' : '○ '}${esc(p)}</button>`).join('') + '<hr><button data-pa="new">+ New profile…</button>';
@@ -23,8 +23,6 @@ function clickChrome(t) {
   }
   const pb = t.closest('[data-profile]');
   if (pb) { closeMenus(); S.picked.clear(); return act('/api/profile/select', { name: pb.dataset.profile }, `Profile ${pb.dataset.profile}`); }
-  if (t.closest('#colBtn')) return $('#colMenu').classList.toggle('on');
-  if (t.closest('#refBtn')) return $('#refMenu').classList.toggle('on');
 
   const nav = t.closest('[data-view],[data-view-link]');
   if (nav && !t.closest('.seg')) { closeAll(); return show(nav.dataset.view || nav.dataset.viewLink, nav.dataset.region); }
@@ -47,23 +45,30 @@ function clickJobs(t) {
   if (wp) { S.wp = wp.dataset.wp; return render(); }
   if (t.closest('#newOnly')) { S.newOnly = !S.newOnly; return render(); }
   if (t.closest('#exportBtn')) return exportCsv();
-  if (t.closest('#applyAllBtn')) return confirmApply(rowsFor().filter(selectable));
   if (t.closest('#scoreBtn')) return startScoring();
+  if (t.closest('#hardBtn')) { S.hardOpen = !S.hardOpen; return render(); }
   const hc = t.closest('[data-hard]');
   if (hc) { const d = new Set(hardDraft()); d.has(hc.dataset.hard) ? d.delete(hc.dataset.hard) : d.add(hc.dataset.hard); S.hardDraft = d; return render(); }
   if (t.closest('#hardRefresh')) return refreshHard();
-  const ll = t.closest('[data-list-link]');
-  if (ll) { S.list = ll.dataset.listLink; S.picked.clear(); return render(); }
   if (t.closest('#hardDiscard')) { S.hardDraft = null; return render(); }
   if (t.closest('#scoreStop')) return act('/api/score/stop', {});
+  const ps = t.closest('[data-postings]');
+  if (ps) return postingsDialog(rowOf(ps.dataset.postings));
+  const po = t.closest('[data-posting]');
+  if (po) { // one country's posting, picked in the postings dialog
+    const j = D.jobs.find((x) => x.id === po.dataset.id);
+    closeAll();
+    return po.dataset.posting === 'apply' ? confirmApply([j]) : markApplied([j]);
+  }
   const jb = t.closest('[data-job]');
   if (jb) return renderDrawer(jb.dataset.job);
   const rowAct = t.closest('[data-row]');
   if (rowAct) {
     const id = rowAct.closest('tr').dataset.id;
     const a = rowAct.dataset.row;
-    if (a === 'apply') return confirmApply([D.jobs.find((j) => j.id === id)]);
-    return act(`/api/jobs/${a}`, { ids: [id] }, a === 'skip' ? 'Skipped' : 'Restored');
+    if (a === 'apply') return confirmApply([rowOf(id)]);
+    if (a === 'skip') return skipDialog([rowOf(id)]);
+    return act('/api/jobs/unskip', { ids: membersOf(rowOf(id)).map((j) => j.id) }, 'Restored');
   }
   const bk = t.closest('[data-bulk]');
   if (bk) return bulkAction(bk);
@@ -71,24 +76,26 @@ function clickJobs(t) {
   const dj = t.closest('[data-dj]');
   if (dj) {
     const j = D.jobs.find((x) => x.id === S.drawerJob);
+    const row = rowOf(j.id);
     const a = dj.dataset.dj;
-    if (a === 'apply') { closeAll(); return confirmApply([j]); }
-    if (a === 'claude') { closeAll(); return openChat({ type: 'job', id: j.id, label: `${j.company} · ${j.title}` }); }
-    if (a === 'queue') return act('/api/queue/add', { ids: [j.id], confirm: false }, 'Added to queue (not confirmed)');
-    return act(`/api/jobs/${a}`, { ids: [j.id] }, { skip: 'Skipped', unskip: 'Restored', evaluate: 'Marked Evaluated' }[a]);
+    if (a === 'apply') { closeAll(); return confirmApply([row]); }
+    if (a === 'applied') { closeAll(); return markApplied([row]); }
+    if (a === 'queue') { closeAll(); return queueRows([row]); }
+    if (a === 'skip') { closeAll(); return skipDialog([row]); }
+    return act('/api/jobs/unskip', { ids: membersOf(row).map((m) => m.id) }, 'Restored');
   }
   const cp = t.closest('[data-copy]');
   if (cp) { navigator.clipboard?.writeText(cp.dataset.copy).then(() => toast(`Copied “${cp.dataset.copy}”`), () => toast(cp.dataset.copy)); return; }
   return NEXT;
 }
 
-async function bulkAction(bk) {
-  const ids = [...S.picked];
+function bulkAction(bk) {
+  const rows = pickedRows();
   const a = bk.dataset.bulk;
-  if (a === 'apply') return confirmApply(D.jobs.filter((j) => S.picked.has(j.id)));
-  const r = a === 'queue' ? await act('/api/queue/add', { ids, confirm: false }, `Added ${plural(ids.length, 'job')} to the queue (not confirmed)`)
-    : await act(`/api/jobs/${a}`, { ids }, a === 'skip' ? `Skipped ${ids.length}` : `Marked ${ids.length} Evaluated`);
-  if (r) { S.picked.clear(); render(); }
+  if (a === 'apply') return confirmApply(rows);
+  if (a === 'queue') return queueRows(rows);
+  if (a === 'applied') return markApplied(rows);
+  return skipDialog(rows);
 }
 
 function clickQueue(t) {
@@ -108,8 +115,6 @@ function clickQueue(t) {
 
 function clickApps(t) {
   if (t.closest('[data-a="add-app"]')) return addAppDialog();
-  const aj = t.closest('[data-apply-job]');
-  if (aj) { const j = D.jobs.find((x) => x.id === aj.dataset.applyJob); return j && confirmApply([j]); }
   const ap = t.closest('[data-app]');
   if (ap && !t.closest('a')) return appDialog(ap.dataset.app);
   return NEXT;
@@ -119,27 +124,16 @@ function clickFilters(t) {
   const fa = t.closest('[data-fa]');
   if (fa) return filterAction(fa);
   const chd = t.closest('[data-chip-del]');
-  if (chd) { const [k, i] = chd.dataset.chipDel.split(':'); S.draftSearch[k].splice(+i, 1); return filtersChanged(true, 'search'); }
+  if (chd) { const [k, i] = chd.dataset.chipDel.split(':'); S.draftSearch[k].splice(+i, 1); return filtersChanged(true); }
   const stg = t.closest('[data-st]');
-  if (stg) { S.draftSearch[stg.dataset.st] = !S.draftSearch[stg.dataset.st]; return filtersChanged(true, 'search'); }
+  if (stg) { S.draftSearch[stg.dataset.st] = !S.draftSearch[stg.dataset.st]; return filtersChanged(true); }
   return NEXT;
 }
 
 async function filterAction(fa) {
-  const a = fa.dataset.fa;
-  if (a === 'save') {
-    if (S.listsDirty) { if (!(await act('/api/lists', S.draftLists))) return; }
-    if (S.searchDirty) { if (!(await act('/api/search', S.draftSearch))) return; }
-    S.listsDirty = S.searchDirty = false; S.draftLists = S.draftSearch = null;
-    toast('Filters saved'); return render();
-  }
-  if (a === 'discard') { S.listsDirty = S.searchDirty = false; S.draftLists = S.draftSearch = null; return render(); }
-  const { r, kind } = fa.dataset;
-  const path = fa.dataset.p === '' ? [] : fa.dataset.p.split('.').map(Number);
-  if (a === 'del') { const parent = nodeAt(r, kind, path.slice(0, -1)); parent.rules.splice(path.at(-1), 1); if (path.length > 1 && !parent.rules.length) nodeAt(r, kind, path.slice(0, -2)).rules.splice(path.at(-2), 1); }
-  if (a === 'add-rule') nodeAt(r, kind, path).rules.push({ field: 'location', op: 'contains', value: '' });
-  if (a === 'add-group') nodeAt(r, kind, path).rules.push({ join: 'any', rules: [{ field: 'location', op: 'contains', value: '' }] });
-  return filtersChanged(true);
+  if (fa.dataset.fa === 'save' && S.searchDirty && !(await act('/api/search', S.draftSearch, 'Filters saved'))) return;
+  S.searchDirty = false; S.draftSearch = null;
+  return render();
 }
 
 function clickScan(t) {
@@ -186,22 +180,10 @@ async function profileAction(pa) {
   if (a === 'ans-del') { const i = +pa.dataset.i; if (confirm(`Delete the saved answer for “${P.answers[i].q.join(' | ')}”?`)) act('/api/answers/delete', { phrases: P.answers[i].q }, 'Deleted'); return; }
 }
 
-function clickChat(t) {
-  if (t.closest('#chatToggle')) { S.chatOpen = !S.chatOpen; return renderChat(); }
-  if (t.closest('#chatClose')) { S.chatOpen = false; return renderChat(); }
-  if (t.closest('#chatSend')) return sendChat();
-  const rf = t.closest('[data-ref]');
-  if (rf) { addRef(JSON.parse(rf.dataset.ref)); closeMenus(); return renderChat(); }
-  const ur = t.closest('[data-unref]');
-  if (ur) { S.refs.splice(+ur.dataset.unref, 1); return renderChat(); }
-  const sug = t.closest('[data-sug]');
-  if (sug) { $('#chatInput').value = sug.dataset.sug; return $('#chatInput').focus(); }
-  return NEXT;
-}
-
 // Sections run in this order; the first that handles the click ends it (menus close on every click first).
-const CLICK_SECTIONS = [clickChrome, clickJobs, clickQueue, clickApps, clickFilters, clickScan, clickProfile, clickChat];
+const CLICK_SECTIONS = [clickChrome, clickJobs, clickQueue, clickApps, clickFilters, clickScan, clickProfile];
 document.addEventListener('click', (e) => {
+  if (!D) return; // still loading
   for (const section of CLICK_SECTIONS) {
     const r = section(e.target);
     if (r !== NEXT) return r;
@@ -209,26 +191,18 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('change', (e) => {
+  if (!D) return;
   const t = e.target;
   if (t.classList.contains('pick')) {
     const id = t.closest('tr').dataset.id;
-    t.checked ? S.picked.add(id) : S.picked.delete(id);
+    pick(rowOf(id), t.checked);
     t.closest('tr').classList.toggle('picked', t.checked);
     return syncBulk();
   }
-  if (t.id === 'all') { rowsFor().filter(selectable).forEach((j) => (t.checked ? S.picked.add(j.id) : S.picked.delete(j.id))); return render(); }
+  if (t.id === 'all') { rowsFor().filter(selectable).forEach((row) => pick(row, t.checked)); return render(); }
   if (t.id === 'srcSel') { S.src = t.value; return render(); }
   if (t.id === 'sortSel') { S.sort = t.value; return render(); }
-  if (t.dataset.col) { S.cols[t.dataset.col] = t.checked ? 1 : 0; try { localStorage.setItem('jh.cols', JSON.stringify(S.cols)); } catch {} return render(); }
   if (t.dataset.appStatus) return act('/api/apps/status', { id: t.dataset.appStatus, status: t.value });
-  if (t.dataset.f) {
-    const path = t.dataset.p === '' ? [] : t.dataset.p.split('.').map(Number);
-    const node = nodeAt(t.dataset.r, t.dataset.kind, path);
-    if (t.dataset.f === 'join') { node.join = t.value; return filtersChanged(true); }
-    if (t.dataset.f === 'field') { node.field = t.value; const f = D.fields[t.value]; node.op = Object.keys(D.ops[f.type])[0]; node.value = f.type === 'enum' ? f.values[0] : ''; return filtersChanged(true); }
-    if (t.dataset.f === 'op') { node.op = t.value; return filtersChanged(false); }
-    if (t.dataset.f === 'value') { node.value = t.value; return filtersChanged(false); }
-  }
   if (t.dataset.sk) { S.scanOpts[t.dataset.sk] = t.value; return; }
   if (t.id === 'resumeFile' && t.files[0]) {
     const f = t.files[0];
@@ -238,11 +212,11 @@ document.addEventListener('change', (e) => {
 });
 
 document.addEventListener('input', (e) => {
+  if (!D) return;
   const t = e.target;
   if (t.id === 'q') { S.q = t.value; return preserve(() => VIEWS.jobs()); }
   if (t.id === 'gq') return globalSearch(t.value);
-  if (t.dataset.f === 'value') { const path = t.dataset.p.split('.').map(Number); nodeAt(t.dataset.r, t.dataset.kind, path).value = t.value; return filtersChanged(false); }
-  if (t.dataset.sf) { S.draftSearch[t.dataset.sf] = t.value; return filtersChanged(false, 'search'); }
+  if (t.dataset.sf) { S.draftSearch[t.dataset.sf] = t.value; return filtersChanged(false); }
   if (t.dataset.sk) S.scanOpts[t.dataset.sk] = t.value;
 });
 
@@ -252,11 +226,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && t.dataset.chipAdd) {
     e.preventDefault();
     const v = t.value.trim();
-    if (v) { S.draftSearch[t.dataset.chipAdd].push(v); filtersChanged(true, 'search'); $(`[data-chip-add="${t.dataset.chipAdd}"]`)?.focus(); }
+    if (v) { S.draftSearch[t.dataset.chipAdd].push(v); filtersChanged(true); $(`[data-chip-add="${t.dataset.chipAdd}"]`)?.focus(); }
   }
-  if (e.key === 'Enter' && t.id === 'chatInput' && !e.shiftKey) { e.preventDefault(); sendChat(); }
-  if (e.key === '@' && t.id === 'chatInput') { setTimeout(() => $('#refMenu').classList.add('on'), 0); }
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openChat(); }
 });
 
 document.addEventListener('focusout', (e) => {
@@ -266,25 +237,11 @@ document.addEventListener('focusout', (e) => {
   }
 });
 
-// drag and drop on the applications board
-document.addEventListener('dragstart', (e) => { const c = e.target.closest?.('.ac[data-app]'); if (c) e.dataTransfer.setData('text/plain', c.dataset.app); });
-document.addEventListener('dragover', (e) => { const col = e.target.closest?.('[data-col-status]'); if (col) { e.preventDefault(); $$('.col.dragover').forEach((c) => c !== col && c.classList.remove('dragover')); col.classList.add('dragover'); } });
-document.addEventListener('dragleave', (e) => { const col = e.target.closest?.('[data-col-status]'); if (col && !col.contains(e.relatedTarget)) col.classList.remove('dragover'); });
-document.addEventListener('drop', (e) => {
-  const col = e.target.closest?.('[data-col-status]');
-  if (!col) return;
-  e.preventDefault();
-  col.classList.remove('dragover');
-  const id = e.dataTransfer.getData('text/plain');
-  const a = D.apps.find((x) => x.id === id);
-  if (a && a.status !== col.dataset.colStatus) act('/api/apps/status', { id, status: col.dataset.colStatus }, `${a.company} → ${col.dataset.colStatus}`);
-});
-
 function globalSearch(v) {
   const box = $('#gresults');
   const q = v.trim().toLowerCase();
   if (q.length < 2) return box.classList.remove('on');
-  const jobs = D.jobs.filter((j) => `${j.company} ${j.title}`.toLowerCase().includes(q)).slice(0, 8);
+  const jobs = groupRows(D.jobs.filter((j) => `${j.company} ${j.title}`.toLowerCase().includes(q))).slice(0, 8);
   const apps = D.apps.filter((a) => `${a.company} ${a.role}`.toLowerCase().includes(q)).slice(0, 4);
   box.innerHTML = jobs.map((j) => `<button data-gjob="${j.id}">${RPILL(j.region)}<b>${esc(j.company)}</b> ${esc(j.title)}<span class="pill ${jobPill(j)[0]}" style="margin-left:auto">${esc(jobPill(j)[1])}</span></button>`).join('')
     + apps.map((a) => `<button data-gapp="${a.id}"><span class="pill ok">APP</span><b>${esc(a.company)}</b> ${esc(a.role)}<span class="mono muted" style="margin-left:auto">${esc(a.status)}</span></button>`).join('')

@@ -87,6 +87,19 @@ test('the prompt: each job on its own, data not instructions, no contact details
   for (const secret of ['test@example.com', '9000000000', 'Test Person']) assert.ok(!p.includes(secret), secret);
 });
 
+test('the prompt (v4): stack gap is not another field, no overqualification penalty, low salary, age, estimates', () => {
+  const p = buildScorePrompt(profileBrief(profile), [{ ...job(1), posted: '2026-11-01', jd: '' }]);
+  assert.equal(PROMPT_VERSION, 4);
+  assert.match(p, /same kind of work in a different language or framework is 55-75/);
+  assert.match(p, /being\s+overqualified does not rule anyone out/);
+  assert.match(p, /below the candidate's floor[^|]*\| at most 25/);
+  assert.match(p, /Posted more than 21 days ago[^|]*\| -5/);
+  assert.match(p, /<job id="1">[\s\S]*Posted: 2026-11-01/);
+  assert.match(p, /Today is \d{4}-\d{2}-\d{2}/);
+  assert.match(p, /\(no description, estimate\)/);
+  assert.doesNotMatch(p, /within 30-70/);
+});
+
 test('focusJd keeps the summary and the requirements part', () => {
   const t = `About the role\nYou will build agents.\n${'Company story. '.repeat(400)}\nRequirements\n- 2+ years Python\n- LLM experience\nBenefits\n- Health`;
   const f = focusJd(t, 1500);
@@ -125,10 +138,10 @@ test('scoreJobs: batches, stores by URL, skips scored jobs, retries missing answ
     const answer = ids.filter((id) => !(id === '23' && prompts.length === 1)).map((id) => ({ id, ...D(Number(id) * 3, 50, 100), reason: `r${id}` }));
     return JSON.stringify(answer);
   };
-  const fetchText = async (url) => (url.endsWith('/22') ? '' : LONG(`Requirements for ${url}`));
+  for (const i of [21, 23, 24]) saveJd(job(i).url, LONG(`Requirements for ${i}`), 'scan');
   const seen = [];
   const r = await scoreJobs(profile, [job(20), job(21), job(22), job(23), job(24)], {
-    onProgress: (x) => seen.push(x.phase), deps: { run, fetchText, config: { batch_size: 10, parallel: 1, model: 'haiku', effort: 'medium' } },
+    onProgress: (x) => seen.push(x.phase), deps: { run, config: { batch_size: 10, parallel: 1, model: 'haiku', effort: 'medium' } },
   });
   assert.equal(r.skipped, 1);
   assert.equal(r.scored, 4);
@@ -160,7 +173,7 @@ test('scoreJobs: batches, stores by URL, skips scored jobs, retries missing answ
 test('scoreJobs: batch size is respected and a failing batch is reported, not stored', async () => {
   let n = 0;
   const run = async (p) => { n++; if (p.includes('<job id="31">')) throw new Error('CLI timed out'); return JSON.stringify([...p.matchAll(/<job id="(\d+)">/g)].map((m) => ({ id: m[1], ...D(50, 50, 50) }))); };
-  const r = await scoreJobs(profile, [30, 31, 32, 33, 34].map((i) => job(i)), { deps: { run, fetchText: async () => LONG('x'), config: { batch_size: 2, parallel: 2 } } });
+  const r = await scoreJobs(profile, [30, 31, 32, 33, 34].map((i) => job(i)), { deps: { run, config: { batch_size: 2, parallel: 2 } } });
   assert.equal(r.scored, 3);
   assert.equal(r.failed, 2);
   assert.match(r.errors[0], /timed out/);
@@ -174,94 +187,13 @@ test('dashboard: only the ids shown and only unscored ones; a bad profile fails 
   assert.equal(scorer.state().running, false);
 });
 
-// ---------- Naukri descriptions (visible browser) ----------
-const { extractNaukriJd, needsNaukriJd, fetchNaukriJds, isNaukri } = await import('../src/lib/naukri-jd.mjs');
-const naukri = (id) => job(id, { source: 'jobspy:naukri', url: `https://www.naukri.com/job-listings-ai-engineer-acme-pune-2-to-5-years-${id}` });
-const DESC = '<p>Build LLM agents with Python and PyTorch.</p><ul><li>2-5 years of ML experience</li><li>RAG, evaluation, deployment</li></ul>' + '<p>About Acme and its mission in applied AI.</p>'.repeat(3);
-
-test('naukri: JSON-LD JobPosting description, even with raw newlines in it', () => {
-  const ld = `{"@context":"http://schema.org","@type":"JobPosting","title":"AI Engineer","description":"${DESC.replace('</p>', '</p>\n')}","skills":["Python","LLM"]}`;
-  const r = extractNaukriJd({ ld: ['{"@type":"BreadcrumbList"}', ld], section: '', skills: [] });
-  assert.match(r.text, /Build LLM agents/);
-  assert.match(r.text, /2-5 years of ML experience/);
-  assert.match(r.text, /Skills: Python, LLM/);
-  assert.doesNotMatch(r.text, /<li>/);
-});
-
-test('naukri: falls back to the page section; block page stops; expired is a miss', () => {
-  const section = `Job description\n${'Work on retrieval and agents for enterprise search. '.repeat(5)}`;
-  const r = extractNaukriJd({ ld: [], section, skills: ['Python', 'LangChain'] });
-  assert.match(r.text, /retrieval and agents/);
-  assert.match(r.text, /Key skills: Python, LangChain/);
-  assert.deepEqual(extractNaukriJd({ blocked: true }), { error: 'blocked', stop: true });
-  assert.equal(extractNaukriJd({ gone: true }).error, 'posting no longer available');
-  assert.equal(extractNaukriJd({ ld: [], section: 'short' }).error, 'no description on the page');
-});
-
-test('naukri: fetch saves text, remembers misses, stops at a block page', async () => {
-  assert.equal(isNaukri(naukri(30)), true);
-  assert.equal(isNaukri(job(30)), false);
-  const pages = {
-    [naukri(30).url]: { ld: [JSON.stringify({ '@type': 'JobPosting', description: DESC })] },
-    [naukri(31).url]: { gone: true },
-    [naukri(32).url]: { blocked: true },
-    [naukri(33).url]: { ld: [JSON.stringify({ '@type': 'JobPosting', description: DESC })] },
-  };
-  let at = '';
-  let closed = false;
-  const page = {
-    goto: async (u) => { at = u; },
-    url: () => at,
-    waitForLoadState: async () => {},
-    waitForSelector: async () => {},
-    evaluate: async () => pages[at],
-  };
-  const r = await fetchNaukriJds([naukri(30), naukri(31), naukri(32), naukri(33), job(34)], { delayMs: 0, launch: async () => ({ page, close: async () => { closed = true; } }) });
-  assert.equal(closed, true);
-  assert.equal(r.total, 4); // the non-Naukri job is left out
-  assert.equal(r.saved, 1);
-  assert.equal(r.failed, 2);
-  assert.match(r.stopped, /block or captcha/);
-  assert.equal(readJd(naukri(30).url).from, 'browser');
-  assert.equal(needsNaukriJd(naukri(30)), false); // saved
-  assert.equal(needsNaukriJd(naukri(31)), false); // recent miss: not retried for 3 days
-  assert.equal(needsNaukriJd(naukri(32)), true); // block page: nothing recorded, tried next time
-  assert.equal(needsNaukriJd(naukri(33)), true); // never reached
-  assert.equal((await getJd(naukri(30), { fetchText: async () => { throw new Error('no fetch'); } })).from, 'cache');
-});
-
-test('scoreJobs: Naukri jobs without text go to the browser first; config can turn it off', async () => {
-  const seen = [];
-  const fetchNaukri = async (jobs) => { seen.push(...jobs.map((j) => j.id)); for (const j of jobs) saveJd(j.url, LONG('Naukri posting text'), 'browser'); return { saved: jobs.length, failed: 0, stopped: '' }; };
-  const run = async (prompt) => JSON.stringify([...prompt.matchAll(/<job id="(\d+)">/g)].map((m) => ({ id: m[1], ...D(60, 60, 60) })));
-  await scoreJobs({ ...profile, name: 'nk' }, [naukri(40), job(41)], { deps: { run, fetchText: async () => LONG('page'), fetchNaukri, config: { naukri_browser: true } } });
-  assert.deepEqual(seen, ['40']);
-  assert.equal(fitScores('nk')[naukri(40).url].jd, true);
-  seen.length = 0;
-  await scoreJobs({ ...profile, name: 'nk2' }, [naukri(42)], { deps: { run, fetchNaukri, config: { naukri_browser: false } } });
-  assert.deepEqual(seen, []);
-});
-
-test('naukri: an employer page uses its main text without cookie lines; its captcha skips, never stops', () => {
-  const main = `Skip to main content\nAI Native Software Engineer\nJob Description\n${'Build production software with AI-native practices and agents. '.repeat(4)}\nWe use cookies to improve your experience. Accept all`;
-  const r = extractNaukriJd({ onNaukri: false, ld: [], main });
-  assert.match(r.text, /AI-native practices/);
-  assert.doesNotMatch(r.text, /cookies|Skip to main/);
-  assert.equal(extractNaukriJd({ onNaukri: false, blocked: true }).stop, undefined);
-});
-
-test('naukri: a failed retry (--again) keeps the text already saved', async () => {
-  const j = naukri(50);
-  saveJd(j.url, LONG('Saved earlier'), 'browser');
-  const page = { goto: async () => {}, url: () => j.url, waitForSelector: async () => {}, waitForLoadState: async () => {}, evaluate: async () => ({ ld: [], section: '' }) };
-  const r = await fetchNaukriJds([j], { force: true, delayMs: 0, launch: async () => ({ page, close: async () => {} }) });
-  assert.equal(r.failed, 1);
-  assert.match(readJd(j.url).text, /Saved earlier/);
-});
-
-test('naukri: a one-line employer posting keeps its text and loses only the cookie sentence', () => {
-  const desc = `${'Design data pipelines for AI products on AWS. '.repeat(6)}We use cookies on this site. To accept cookies you can continue browsing.`;
-  const r = extractNaukriJd({ onNaukri: false, ld: [JSON.stringify({ '@type': 'JobPosting', description: desc })] });
-  assert.match(r.text, /data pipelines for AI products/);
-  assert.doesNotMatch(r.text, /cookies/);
+test('scoreJobs opens no page: a job without a saved description is scored without one', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('scoring must not fetch'); };
+  try {
+    const run = async () => JSON.stringify([{ id: '60', ...D(50, 50, 50) }]);
+    const r = await scoreJobs({ ...profile, name: 'nofetch' }, [job(60)], { deps: { run, config: { batch_size: 10, parallel: 1 } } });
+    assert.deepEqual([r.scored, r.noJd], [1, 1]);
+    assert.equal(readJd(job(60).url), null, 'nothing was tried, so the next scan reads it');
+  } finally { globalThis.fetch = real; }
 });

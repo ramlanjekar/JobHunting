@@ -31,7 +31,7 @@ The steps Claude follows are in the onboarding skill: `.claude/skills/onboarding
 ## Where your settings live
 
 - `profiles/<name>/`: `profile.yml`, `cv.md`, `answers.yml`, `soft-filters.yml`, your résumé.
-- `profiles/<name>/search/`: `search.yml`, `companies.yml`, `job-sites.yml`, `boards.yml`, `lists.yml`.
+- `profiles/<name>/search/`: `search.yml`, `companies.yml`, `job-sites.yml`, `boards.yml`.
 - `data/profiles/<name>/`: your found jobs (`pipeline-india.tsv`, `pipeline-world.tsv`) and applications.
 
 All of these are git-ignored, except the `profiles/example/` templates.

@@ -1,31 +1,30 @@
-// Applications page.
+// Applications page: one table, whatever has a next step first.
 import { $, RPILL, VIEWS, daysAgo, esc, ext, fmtDay } from './core.js';
 import { D, S, act } from './store.js';
-import { BOARD } from './derive.js';
 import { dialog } from './dialogs.js';
 
+const upcoming = (a) => !!a.next_date && a.next_date >= D.today;
+// The soonest next step (an interview, a deadline) on top, then the latest applications.
+const order = (a, b) => upcoming(b) - upcoming(a) || (upcoming(a) ? a.next_date.localeCompare(b.next_date) : 0) || String(b.date).localeCompare(String(a.date)) || Number(b.id) - Number(a.id);
+
 VIEWS.apps = () => {
-  const apps = D.apps.filter((a) => !S.appsRegion || a.region === S.appsRegion);
-  const card = (a, col) => {
-    const soon = a.next_date && a.next_date >= D.today && daysAgo(a.next_date) >= -7;
-    return `<div class="ac" draggable="true" data-app="${a.id}" style="--c:${col}"><div class="h">${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.company)}</a>` : `<b>${esc(a.company)}</b>`}${RPILL(a.region)}</div><div class="role">${esc(a.role)}</div>
-      ${a.next ? `<div class="next ${soon ? 'hot' : ''}">${esc(a.next)}${a.next_date ? ` · ${fmtDay(a.next_date)}` : ''}</div>` : ''}
-      <div class="meta"><span>applied ${fmtDay(a.date)}</span><span>${daysAgo(a.updated || a.date)}d</span></div></div>`;
+  const apps = D.apps.filter((a) => a.status !== 'SKIP' && (!S.appsRegion || a.region === S.appsRegion)).sort(order);
+  const counts = D.states.map((s) => [s, apps.filter((a) => a.status === s).length]).filter(([, n]) => n);
+  const next = (a) => {
+    if (!a.next && !a.next_date) return '';
+    const soon = upcoming(a) && daysAgo(a.next_date) >= -7;
+    return `<span class="${soon ? 'pill hot' : ''}">${a.next_date ? fmtDay(a.next_date) : ''}</span> ${esc(a.next)}`;
   };
-  const list = (title, st, pill) => {
-    const xs = apps.filter((a) => a.status === st);
-    return `<div class="card"><div class="card-h"><h3>${title}</h3><span class="pill ${pill}">${xs.length}</span></div>${xs.map((a) => `<div class="row" data-app="${a.id}" style="cursor:pointer"><b>${esc(a.company)}</b><span class="rr">${esc(a.role)}</span>${st === 'Evaluated' && a.pipelineId ? `<button class="btn sm" data-apply-job="${a.pipelineId}" style="margin-left:auto">Apply</button>` : `<span class="mono">${fmtDay(a.updated || a.date)}</span>`}</div>`).join('') || '<div class="row muted">None</div>'}</div>`;
-  };
+  const region = (v, l) => `<button data-v="${v}" class="${S.appsRegion === v ? 'on' : ''}">${l}</button>`;
   $('#v-apps').innerHTML = `
-    <div class="ph"><div><div class="kicker">data/applications.tsv · profile ${esc(D.profile || '—')}</div><h1>Applications</h1>
-      <div class="sub">Every job you applied to, by status. Drag a card to another column to change its status; click it to add the next step (an interview time, a deadline) or notes.</div></div>
-      <div class="acts"><div class="seg" data-seg="appsView"><button data-v="board" class="${S.appsView === 'board' ? 'on' : ''}">Board</button><button data-v="table" class="${S.appsView === 'table' ? 'on' : ''}">Table</button></div>
-      <div class="seg" data-seg="appsRegion"><button data-v="" class="${!S.appsRegion ? 'on' : ''}">All</button><button data-v="india" class="${S.appsRegion === 'india' ? 'on' : ''}">India</button><button data-v="world" class="${S.appsRegion === 'world' ? 'on' : ''}">World</button></div>
+    <div class="ph"><div><div class="kicker">${counts.map(([s, n]) => `${esc(s)} ${n}`).join(' · ')}</div><h1>Applications</h1>
+      <div class="sub">Every job you applied to. Change its status here; press Edit to add the next step (an interview time, a deadline) or notes.</div></div>
+      <div class="acts"><div class="seg" data-seg="appsRegion">${region('', 'All')}${region('india', 'India')}${region('world', 'World')}</div>
       <button class="btn" data-a="add-app">+ Add manually</button></div></div>
-    ${S.appsView === 'board' ? `<div class="board">${BOARD.map(([s, col]) => { const xs = apps.filter((a) => a.status === s); return `<div class="col" data-col-status="${s}"><div class="col-h"><i style="background:${col}"></i><b>${s}</b><span class="n">${xs.length}</span></div>${xs.map((a) => card(a, col)).join('') || '<div class="note" style="padding:10px;justify-content:center;border:1px dashed var(--rule);border-radius:6px">Nothing yet</div>'}</div>`; }).join('')}</div>`
-      : `<div class="tablewrap"><table class="jobs"><thead><tr><th>Company</th><th>Role</th><th>Region</th><th>Status</th><th>Applied</th><th>Next step</th><th>Notes</th><th></th></tr></thead><tbody>${apps.filter((a) => a.status !== 'SKIP').map((a) => `<tr><td>${a.url ? `<a class="co" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.company)}${ext}</a>` : esc(a.company)}</td><td>${esc(a.role)}</td><td>${RPILL(a.region)}</td>
-        <td><select class="sel" data-app-status="${a.id}">${D.states.filter((s) => s !== 'SKIP').map((s) => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td><td class="mono">${fmtDay(a.date)}</td><td>${esc(a.next)}${a.next_date ? ` <span class="mono muted">${fmtDay(a.next_date)}</span>` : ''}</td><td class="why" style="max-width:260px">${esc(a.notes)}</td><td><button class="btn sm ghost" data-app="${a.id}">Edit</button></td></tr>`).join('') || '<tr><td colspan="8" class="muted">No applications yet.</td></tr>'}</tbody></table></div>`}
-    <div class="closed" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">${list('Evaluated', 'Evaluated', 'line')}${list('Soft filter failed', 'SoftFailed', 'softf')}${list('Rejected', 'Rejected', 'bad')}${list('Discarded', 'Discarded', 'line')}</div>`;
+    <div class="tablewrap"><table class="jobs"><thead><tr><th>Company</th><th>Role</th><th>Region</th><th>Status</th><th>Applied</th><th>Next step</th><th>Notes</th><th></th></tr></thead><tbody>${apps.map((a) => `<tr>
+      <td>${a.url ? `<a class="co" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.company)}${ext}</a>` : `<b>${esc(a.company)}</b>`}</td><td>${esc(a.role)}</td><td>${RPILL(a.region)}</td>
+      <td><select class="sel" data-app-status="${a.id}">${[...new Set([a.status, ...D.states.filter((s) => s !== 'SKIP')])].map((s) => `<option ${s === a.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></td>
+      <td class="mono">${fmtDay(a.date)}</td><td>${next(a)}</td><td class="why" style="max-width:260px">${esc(a.notes)}</td><td><button class="btn sm ghost" data-app="${a.id}">Edit</button></td></tr>`).join('') || '<tr><td colspan="8" class="muted">No applications yet.</td></tr>'}</tbody></table></div>`;
 };
 
 export function appDialog(id) {

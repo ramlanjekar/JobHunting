@@ -13,7 +13,10 @@
 # python: .venv/bin/python
 
 keep_description: true  # save each posting's text to data/jd-cache for fit scoring (Indeed, Naukri refuse later fetches)
-delay_seconds: 8        # wait between searches (LinkedIn is the one that needs it)
+site_pace:              # every site works through its searches at its own pace, side by side with the other sites
+  linkedin: { delay_seconds: 20 }  # the one that needs a pause: 8 s gave 4 refusals (429) in 12 searches, 2026-12-21
+  indeed: { at_once: 3 }           # searches side by side
+  naukri: { at_once: 2 }           # the slowest (one request per job for its description)
 site_timeout: 150       # give up on a site that hasn't answered after this many seconds (Naukri 100 ~ 35s)
 
 # Measured from this machine on 2026-12-07 (one "AI Engineer, India, last 7 days" search):

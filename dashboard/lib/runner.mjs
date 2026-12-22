@@ -77,6 +77,15 @@ export function confirm(qids) {
 export function pause(paused) { Q.paused = !!paused; save(); log('you', paused ? 'Paused the apply queue' : 'Resumed the apply queue'); kick(); }
 
 export function remove(qid) { Q.items = Q.items.filter((i) => i.qid !== qid); save(); }
+/** The user applied to these jobs themself: take them out of the queue so the runner never sends them again. */
+export function dropJobs(ids, profile) {
+  const mine = (i) => i.profile === profile && ACTIVE.includes(i.state) && ids.includes(i.jobId);
+  const busy = Q.items.find((i) => mine(i) && i.state === 'filling');
+  if (busy) throw new Error(`${label(busy)} is being filled right now. Wait for it to finish, then try again.`);
+  const n = Q.items.length;
+  Q.items = Q.items.filter((i) => !mine(i));
+  if (Q.items.length !== n) save();
+}
 export function clearFinished() { Q.items = Q.items.filter((i) => ACTIVE.includes(i.state)); save(); }
 /** The user looked at a draft platform's filled form in the window and says: send it. */
 export const reviewOk = (qid) => serial(async () => {

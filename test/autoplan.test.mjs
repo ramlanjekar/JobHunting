@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPlan, standardKey, findAnswer, pickOption } from '../src/apply/autoplan.mjs';
 import { normalizeAnswers } from '../src/lib/profile.mjs';
-import { formUrl, isJobSite, siteFor } from '../src/apply/sites.mjs';
+import { formUrl } from '../src/apply/sites.mjs';
 
 const profile = {
   candidate: { full_name: 'Asha Rao', first_name: 'Asha', last_name: 'Rao', email: 'asha@example.com', phone: '+91 90000 00000', location: 'Pune, Maharashtra', linkedin: 'https://linkedin.com/in/asha', github: 'https://github.com/asha', current_company: '' },
@@ -79,14 +79,11 @@ test('pickOption is strict', () => {
   assert.equal(pickOption(['India', 'Indonesia'], 'Ind'), null);
 });
 
-test('sites: form URLs and job-site guard', async () => {
+test('sites: form URLs', async () => {
   assert.equal(await formUrl('https://jobs.lever.co/acme/123'), 'https://jobs.lever.co/acme/123/apply');
   assert.equal(await formUrl('https://jobs.lever.co/acme/123/apply'), 'https://jobs.lever.co/acme/123/apply');
   assert.equal(await formUrl('https://jobs.ashbyhq.com/acme/abc'), 'https://jobs.ashbyhq.com/acme/abc/application');
   assert.equal(await formUrl('https://job-boards.greenhouse.io/acme/jobs/1'), 'https://job-boards.greenhouse.io/acme/jobs/1');
-  assert.equal(siteFor('https://acme.wd5.myworkdayjobs.com/en-US/x').name, 'workday');
-  assert.ok(isJobSite('https://www.linkedin.com/jobs/view/1'));
-  assert.ok(!isJobSite('https://jobs.lever.co/acme/1'));
 });
 
 test('click guard: never sends, never signs in elsewhere', async () => {

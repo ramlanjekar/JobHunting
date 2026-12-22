@@ -21,8 +21,9 @@ const LINKEDIN_MAX_RESULTS = 50;
 
 export function pythonFor(cfg = {}) {
   if (cfg.python) return path.resolve(ROOT, cfg.python);
-  const venv = path.join(ROOT, '.venv', 'bin', 'python');
-  return fs.existsSync(venv) ? venv : 'python3';
+  // macOS / Linux venvs keep python in bin/, Windows venvs in Scripts/python.exe.
+  const venvs = [path.join(ROOT, '.venv', 'bin', 'python'), path.join(ROOT, '.venv', 'Scripts', 'python.exe')];
+  return venvs.find((v) => fs.existsSync(v)) || (process.platform === 'win32' ? 'python' : 'python3');
 }
 
 // Friendly config names -> scrape_jobs() argument names. Any other key is passed through
@@ -57,15 +58,16 @@ export function buildRequest(cfg = {}) {
     // Per-site ceilings on results_wanted, applied after all merging, so capping LinkedIn
     // never lowers Indeed or Naukri in the same search.
     site_caps: { linkedin: LINKEDIN_MAX_RESULTS },
-    delay_seconds: cfg.delay_seconds ?? 8,
+    site_pace: { linkedin: { delay_seconds: 20 }, ...(cfg.site_pace || {}) },
     site_timeout: cfg.site_timeout ?? 60,
     keep_description: cfg.keep_description === true,
   };
 }
 
 function runPython(python, request) {
-  // Each search waits at most site_timeout, plus the delay between searches, plus slack.
-  const limitMs = (request.searches.length * (request.site_timeout + request.delay_seconds) + 60) * 1000;
+  // Every site works through its searches side by side with the others: at worst each one times out, plus its delay, plus slack.
+  const delay = Math.max(0, ...Object.values(request.site_pace).map((p) => Number(p?.delay_seconds) || 0));
+  const limitMs = (request.searches.length * (request.site_timeout + delay) + 60) * 1000;
   return new Promise((resolve, reject) => {
     const child = spawn(python, [SCRIPT], { cwd: ROOT, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';

@@ -17,6 +17,7 @@
 //     lists: [india-tech, software-engineer, ai-engineer, ...]   # <list>-jobs repositories of landedjobs
 // Limits (config/scan-settings.yml boards.landed): page_delay_ms.
 import { fetchJson, fetchText, mapLimit } from '../lib/http.mjs';
+import { greenhouseText, leverText, ashbyText } from '../lib/ats-text.mjs';
 
 const RAW = (list) => `https://raw.githubusercontent.com/landedjobs/${list}-jobs/HEAD/jobs.json`;
 export const DEFAULT_LISTS = ['india-tech', 'software-engineer', 'ai-engineer', 'machine-learning-engineer', 'llm-engineer', 'data-scientist', 'applied-scientist-and-research-engineer', 'new-grad-and-entry-level-tech', 'remote-tech'];
@@ -57,16 +58,16 @@ export async function atsDescription(url) {
   try {
     if ((m = url.match(/greenhouse\.io\/(?:embed\/job_app\?for=)?([a-z0-9_-]+)\/jobs\/(\d+)/i))) {
       const j = await fetchJson(`https://boards-api.greenhouse.io/v1/boards/${m[1]}/jobs/${m[2]}`);
-      return String(j.content || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+      return greenhouseText(j);
     }
     if ((m = url.match(/jobs\.lever\.co\/([^/?#]+)\/([0-9a-f-]{36})/i))) {
       const j = await fetchJson(`https://api.lever.co/v0/postings/${m[1]}/${m[2]}`);
-      return [j.descriptionPlain, ...(j.lists || []).map((l) => `${l.text}\n${String(l.content || '').replace(/<[^>]+>/g, ' ')}`), j.additionalPlain].filter(Boolean).join('\n\n');
+      return leverText(j);
     }
     if ((m = url.match(/jobs\.ashbyhq\.com\/([^/?#]+)\/([0-9a-f-]{36})/i))) {
       const b = await fetchJson(`https://api.ashbyhq.com/posting-api/job-board/${m[1]}`);
       const j = (b.jobs || []).find((x) => x.id === m[2]);
-      return j ? j.descriptionPlain || j.descriptionHtml || '' : null;
+      return j ? ashbyText(j) : null;
     }
   } catch (e) {
     if (e.status === 404) return null;

@@ -4,7 +4,6 @@
 //     companies.yml  company job boards (ATS) to read
 //     job-sites.yml  Job Sites keyword searches (Indeed, Naukri, LinkedIn; powered by JobSpy)
 //     boards.yml     Internshala keywords, Wellfound roles, Hacker News on/off
-//     lists.yml      the dashboard's Basic / Advanced list rules
 //   config/*.yml                  shared technical settings nobody needs to touch
 //     scan-settings.yml  pacing, retries, parallel requests, page limits, currency rates
 //     job-sites.yml      Job Sites defaults per site (result counts, timeouts...)
@@ -31,6 +30,7 @@ export function scanSettings() {
     http: { retries: 2, gap_ms: 250, timeout_ms: 20000, ...(s.http || {}) },
     ats: { concurrency: 6, ...(s.ats || {}) },
     boards: s.boards || {},
+    descriptions: s.descriptions || {},
     fx_to_inr: s.fx_to_inr || { USD: 88, EUR: 100, GBP: 117, INR: 1 },
   };
 }

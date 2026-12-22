@@ -255,6 +255,10 @@ const RESIDE = new RegExp([
 const ONLY_PLACE = new RegExp(`\\b(remote|open to candidates|applicants?|candidates?|hiring)\\b[^.]{0,20}\\b(in|within|from)\\b\\s*${P}\\b\\s*(only)\\b|\\b(${PLACES})\\b[ -](only|residents only|based (candidates|applicants) only)\\b|\\bremote[ -]?\\(?\\s*(${PLACES})\\s*(only)?\\s*\\)|\\bremote within ${P}\\b`, 'i');
 const INDIA_LOC = /\b(india|indian|bengaluru|bangalore|pune|hyderabad|mumbai|delhi|chennai|gurgaon|gurugram|noida|kolkata)\b/i;
 const RELOCATE_OK = /\b(relocat\w+|visa support|visa sponsorship|work permit)\b[^.]{0,60}\b(visa|support|package|provided|sponsor\w*|assist\w*)\b|\bwith visa\b/i;
+// "San Francisco, CA, or Remote within United States": the office is open too, so this is not a remote-only job.
+const NOT_OFFICE = new RegExp(`\\b(remote|hybrid|on-?site|full|part|time|contract\\w*|permanent|equity|salary|benefits|competitive|only|hours|days|anywhere)\\b|^(${PLACES})$`, 'i');
+const namesOffice = (location) => String(location).replace(/\([^)]*\)/g, ' ').split(/[·;|,/]|\s(?:or|and)\s/).map((s) => s.trim())
+  .some((s) => /^\p{Lu}[\p{L}.'’ -]{2,}$/u.test(s) && !NOT_OFFICE.test(s));
 export function remoteRestrictedRule(text, location = '', workplace = '') {
   const remote = workplace === 'remote' || /\bremote\b/i.test(location);
   if (!remote) return { drop: false, why: 'not a remote job' };
@@ -266,9 +270,9 @@ export function remoteRestrictedRule(text, location = '', workplace = '') {
     || ss.find((s) => OPEN_INDIA_WORDS.test(s) && /\b(remote|hire|hiring|based|located|reside|candidates?|applicants?|contractors?|open to|eligible|work from)\b/i.test(s))
     || ss.find((s) => RELOCATE_OK.test(s) && !NEGATED.test(s));
   if (opener) return { drop: false, why: 'text opens the role to India or relocation', evidence: opener.slice(0, 200) };
-  if (ONLY_PLACE.test(location)) return { drop: true, why: 'location says remote only there', evidence: location };
+  if (!namesOffice(location) && ONLY_PLACE.test(location)) return { drop: true, why: 'location says remote only there', evidence: location };
   for (const s of ss) {
-    if (SOFT.test(s) || OPEN_INDIA_WORDS.test(s) || /\b(salary|pay|range|compensation|benefits?|time ?zones?|[- ]time|schedule|hours|markets?|experience)\b/i.test(s)) continue;
+    if (SOFT.test(s) || OPEN_INDIA_WORDS.test(s) || /\b(salary|pay|range|compensation|benefits?|insurance|leave|outside( of)?|time ?zones?|[- ]time|schedule|hours|markets?|experience)\b/i.test(s)) continue;
     if (RESIDE.test(s) || ONLY_PLACE.test(s)) return { drop: true, why: 'must live in another country', evidence: s.slice(0, 300) };
   }
   return { drop: false, why: 'nothing stated' };

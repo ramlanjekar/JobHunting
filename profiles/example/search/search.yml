@@ -4,6 +4,8 @@
 title:
   positive: [AI, Machine Learning, ML, Data Scientist]
   negative: [Senior, Lead, Manager, Director, word:Intern]
+  drop: []                  # titles naming one of these are out too...
+  keep_if: []               # ...unless they also name one of these
 
 location:
   any: true                 # true keeps every place; set false to use the rules below
@@ -21,8 +23,7 @@ salary:
 
 max_posting_age_days: 180
 
-# The scan stores every job whose title passes; location, salary and age above, fake postings and the
-# description rules are hard filters the dashboard applies when it builds the lists. Switched off here
-# (or on a Jobs page): location, salary, age, fake, experience, sponsorship, language, joiner, part_time,
-# remote_only_abroad.
+# The rules above are the cheap hard filters: a scan does not save a job that fails one. The others (closed and fake
+# postings, description rules) run on the dashboard. Switched off here (or on a Jobs page): title, location, salary, age,
+# closed, fake, experience, sponsorship, language, joiner, part_time, remote_only_abroad.
 filters_off: []

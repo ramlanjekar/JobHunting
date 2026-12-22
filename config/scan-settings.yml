@@ -23,14 +23,24 @@ boards:
   # AIHawk dataset: real-date lookups on employers' sites (src/lib/realdate.mjs), measured 2026-12-10:
   # 34k India jobs (14 days) took 23 min at 48 workers / 2 per site; later scans reuse found dates.
   aihawk:
-    date_check_seconds: 1800  # stop looking up dates after this long (jobs left undated are left out)
+    date_check_seconds: 600   # stop looking up dates after this long (undated jobs are left out; found dates are kept, the next scan continues)
     workers: 48               # lookups in flight over all sites
-    per_host: 2               # lookups in flight per website (more gets 429s from builtin.com and others)
+    per_host: 2               # lookups in flight per website at first
+    max_per_host: 8           # ...climbing to this while the site answers fine (a 429/403 halves it)
   instahyre:
-    max_pages: 30         # 35 jobs per page; new jobs show on the first few pages
+    max_pages: 40         # per skill search, 35 jobs per page (php ~9 pages; "full stack" ~125, read partly)
     page_delay_ms: 2000   # ~25 quick requests trigger a 429; 1.5s was enough on 2026-12-10
   landed:
     page_delay_ms: 300    # landed.jobs page reads (one per job that passes the title rules)
+
+# After the jobs are found, the scan reads the description of every job that came without one (src/lib/describe.mjs).
+# Measured 2026-12-21: ~270 Lever and ~110 Wellfound pages gave no "too many requests" (429).
+descriptions:
+  sites_at_once: 12   # websites read side by side
+  per_site: 4         # pages open at the same time on one website
+  max_minutes: 20     # stop after this long; the next scan reads the rest
+  gap_ms:             # slower pace for one website (the others use http.gap_ms above): 1000 = at most 60 pages a minute
+    wellfound.com: 700
 
 # Rough conversion rates to INR for the salary rules (update occasionally).
 fx_to_inr: { USD: 88, EUR: 100, GBP: 117, CAD: 63, AUD: 58, SGD: 68, CHF: 110, INR: 1 }

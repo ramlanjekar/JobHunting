@@ -4,7 +4,7 @@
 //
 // What a scan does:
 //  1. Read the manifest; download only the files whose newest job is inside the window
-//     (14 days ~ 42 files, 1.3 GB; one at a time). Each is cut down at once by scripts/aihawk_fetch.py
+//     (14 days ~ 42 files, 1.3 GB; 6 at a time). Each is cut down at once by scripts/aihawk_fetch.py
 //     to the jobs in India or remote abroad (not US-only), and the download is deleted. The cut-down
 //     files are kept per dataset build in data/aihawk/<build>/, so a second scan on the same build
 //     downloads nothing.
@@ -18,7 +18,7 @@
 //   aihawk:
 //     enabled: true
 //     max_age_days: 14          # real posting date at most this old
-// Limits (config/scan-settings.yml boards.aihawk): date_check_seconds, per_host, workers.
+// Limits (config/scan-settings.yml boards.aihawk): date_check_seconds, per_host, max_per_host, workers.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -64,7 +64,7 @@ export function chunksSince(manifest, since) {
 }
 
 /** Make sure the cut-down files for the window exist; returns their folder. */
-async function sync(days, tick) {
+async function sync(days, tick, parallel = 6) {
   const t0 = Date.now();
   const r = await fetch(MANIFEST, { headers: { 'user-agent': UA } });
   if (!r.ok) throw new Error(`manifest HTTP ${r.status}`);
@@ -83,16 +83,21 @@ async function sync(days, tick) {
   if (had && had > want) for (const f of fs.readdirSync(dir)) if (f.startsWith('slim_')) fs.rmSync(path.join(dir, f));
   const cut = had && had <= want ? had : want;
   fs.writeFileSync(marker, cut);
-  for (const c of chunksSince(m, since)) {
+  // Several files at a time (each ~25 MB from Hugging Face's CDN, then a few seconds of duckdb).
+  const todo = chunksSince(m, since).filter((c) => !fs.existsSync(path.join(dir, `slim_${c.name}`)));
+  const one = async (c) => {
     const slim = path.join(dir, `slim_${c.name}`);
-    if (fs.existsSync(slim)) continue;
     const raw = path.join(dir, `raw_${c.name}`);
     const t = Date.now();
     await download(`${m.base_url}/${c.name}`, raw);
-    await py(['slim', raw, slim, cut]);
+    await py(['slim', raw, `${slim}.part`, cut]);
+    fs.renameSync(`${slim}.part`, slim); // a stopped scan never leaves a half-written file behind
     fs.rmSync(raw, { force: true });
     tick('file', Date.now() - t);
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(parallel, todo.length) }, async () => {
+    while (todo.length) await one(todo.shift());
+  }));
   return dir;
 }
 
@@ -102,7 +107,7 @@ async function sync(days, tick) {
  */
 export async function fetchJobs(cfg = {}, tick = () => {}, ctx = {}) {
   const days = Number(cfg.max_age_days || 14);
-  const dir = await sync(days, tick);
+  const dir = await sync(days, tick, Number(cfg.parallel_downloads || 6));
   const rows = lines(await py(['rows', dir]));
   const cands = rows
     .map((r) => ({
@@ -119,7 +124,7 @@ export async function fetchJobs(cfg = {}, tick = () => {}, ctx = {}) {
   const t = Date.now();
   const { dates, stats } = await realDates(
     cands.map((j) => j.url),
-    { seconds: cfg.date_check_seconds ?? 900, perHost: cfg.per_host ?? 2, workers: cfg.workers ?? 48 },
+    { seconds: cfg.date_check_seconds ?? 600, perHost: cfg.per_host ?? 2, maxPerHost: cfg.max_per_host ?? 8, workers: cfg.workers ?? 48 },
   );
   tick('date check', Date.now() - t);
   const cutoff = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);

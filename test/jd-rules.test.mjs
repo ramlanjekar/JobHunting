@@ -40,3 +40,11 @@ test('jd rules: soft headings, other roles and company facts keep the job', () =
   keep('language', 'Our Japanese HQ is in Tokyo; you must be flexible with timings.');
   keep('language', 'French is not required.');
 });
+
+test('jd rules: an office next to "or remote in the US" is not a remote-only job', () => {
+  const r = (location, text = 'We build web apps.') => RULES.remote_only_abroad(job({ rule: 'remote_only_abroad', location, text })).drop;
+  for (const l of ['San Francisco, CA, New York, NY, Portland, OR, or Remote within Canada or United States', 'Cardiff, London or Remote (UK)', 'Remote (US), NYC · Full Time', 'New York, NY (HQ) · Remote (Canada) · Remote (US) · USA', 'Berlin, Germany · HYBRID or REMOTE (Europe) · Full-time']) assert.equal(r(l), false, l);
+  for (const l of ['Remote (US)', 'REMOTE (US) · Full-time', 'REMOTE (Europe) · Full-time · High equity', 'Remote (US/Canada only) · Full-time', 'Full-time · Remote, US only · $180k–$220k', 'Remote (France); France', 'Remote (North America)', 'REMOTE (US only) · Full-time W-2 · $150K–$180K+ plus benefits']) assert.equal(r(l), true, l);
+  assert.equal(r('Osaka, Japan', 'Location: Remote with Japan only.'), true, 'the text still counts');
+  assert.equal(r('Remote | Seattle, WA', 'Pet Insurance (US Only)\nParental Leave (US Only)'), false);
+});

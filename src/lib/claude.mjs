@@ -16,8 +16,8 @@ export const clip = (s, n) => (s.length > n ? `${s.slice(0, n)}\n[... cut at ${n
 const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
 // ---------- the job text ----------
-export async function fetchJobText(url) {
-  const html = await fetchText(url, { timeoutMs: 20000, retries: 1, headers: { 'user-agent': BROWSER_UA } });
+export async function fetchJobText(url, { gapMs } = {}) {
+  const html = await fetchText(url, { timeoutMs: 20000, retries: 1, headers: { 'user-agent': BROWSER_UA }, ...(gapMs > 0 ? { gapMs } : {}) });
   const noScripts = String(html).replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/gi, (m) => {
     // JSON-LD JobPosting often carries the full description on JS-rendered boards.
     const ld = m.match(/^<script[^>]*application\/ld\+json[^>]*>([\s\S]*)<\/script>$/i);
@@ -33,12 +33,13 @@ const isExec = (f) => { try { fs.accessSync(f, fs.constants.X_OK); return fs.sta
 /** The claude executable: JH_CLAUDE_CLI (or JH_SOFTCHECK_CLI), `claude` on PATH, then the desktop app's bundled CLI. */
 export function resolveCli(env = process.env) {
   if (env.JH_CLAUDE_CLI || env.JH_SOFTCHECK_CLI) return env.JH_CLAUDE_CLI || env.JH_SOFTCHECK_CLI;
+  // Windows: the native installer gives claude.exe (spawn cannot run npm's claude.cmd shim without a shell).
+  const names = process.platform === 'win32' ? ['claude.exe'] : ['claude'];
   for (const dir of String(env.PATH || '').split(path.delimiter).filter(Boolean)) {
-    const f = path.join(dir, 'claude');
-    if (isExec(f)) return f;
+    for (const n of names) { const f = path.join(dir, n); if (isExec(f)) return f; }
   }
-  const extra = [path.join(os.homedir(), '.claude', 'local', 'claude'), path.join(os.homedir(), '.local', 'bin', 'claude')];
-  for (const f of extra) if (isExec(f)) return f;
+  const extra = [path.join(os.homedir(), '.claude', 'local'), path.join(os.homedir(), '.local', 'bin')];
+  for (const d of extra) for (const n of names) { const f = path.join(d, n); if (isExec(f)) return f; }
   const base = path.join(os.homedir(), 'Library', 'Application Support', 'Claude', 'claude-code');
   try {
     const versions = fs.readdirSync(base).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
