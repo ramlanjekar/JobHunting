@@ -6,7 +6,7 @@ import YAML from 'yaml';
 import { ROOT, activeProfile } from '../../src/lib/store.mjs';
 import { searchRel, scanSettings } from '../../src/lib/settings.mjs';
 import { detectProvider } from '../../src/providers/index.mjs';
-import { filtersOff, HARD_KEYS } from '../../src/lib/hardfilters.mjs';
+import { filtersOff, hardFiltersFor } from '../../src/lib/hardfilters.mjs';
 
 const file = (rel) => path.join(ROOT, rel);
 // The selected person's search file (profiles/<name>/search/<f>); read from the example until they have one.
@@ -114,9 +114,10 @@ export function saveSearchConfig(c) {
 }
 
 /** Hard filters switched off (search.yml `filters_off`). */
-export const filtersOffNow = () => filtersOff(readPlain(mine('search.yml')));
+const filterKeys = () => hardFiltersFor(activeProfile()).map((f) => f.key);
+export const filtersOffNow = () => filtersOff(readPlain(mine('search.yml')), filterKeys());
 export function saveFiltersOff(off) {
-  const keys = HARD_KEYS.filter((k) => off.includes(k));
+  const keys = filterKeys().filter((k) => off.includes(k));
   const rel = mine('search.yml');
   if (!readDoc(rel).has('filters_off')) {
     // First time: add the key with a comment, as one line, so later saves replace only its value.

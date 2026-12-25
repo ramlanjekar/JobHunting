@@ -85,7 +85,8 @@ All are on by default; open **Filters** above a job list, switch any off and pre
 | | Posting age | it is older than `max_posting_age_days` |
 | Postings | Fake or junk posting | it asks for a fee, is an open application, or looks like a scam |
 | | Closed posting | a scan proved it: off a company board the scan just read, and its application page is gone (a dead link alone keeps the job; anything else is checked when you apply) |
-| Description rules | Years of experience | it firmly asks 3+ years (4+ when it hedges) |
+| | Blocked companies | the company is in your `profile.yml` `blocklist` |
+| Description rules | Years of experience | it firmly asks for more years than your profile has, with some tolerance (one more when it hedges) |
 | | No visa sponsorship | a job abroad won't sponsor, or wants citizens only |
 | | Other language | it requires another language, or is written in one |
 | | Immediate joiners | it wants immediate joiners, or a notice period of 30 days or less |
@@ -97,8 +98,12 @@ drop a job only when the wording is firm: soft wording, "preferred", alternative
 other roles keep it. A good job should never be dropped; a bad one may slip through. They were built
 by experiment: tested against a neutral Claude Sonnet 5.5 agent across the permutations and
 combinations of how postings phrase each requirement, and tried on many real jobs. 192 tricky postings
-in `test/fixtures/` must stay kept. The years rule is set for 0-2 full-time years (`CANDIDATE` in that
-file); people with more experience should switch it off.
+in `test/fixtures/` must stay kept. The rules follow the facts in your
+`profile.yml` (years of experience, notice period, languages, countries you can work in).
+
+You can also add **your own hard filters**: ask Claude ("never show me jobs that ..."). Each is a small file in
+`profiles/<name>/filters/` with test postings beside it, and is used only once it has been reviewed.
+`npm run filter -- list --profile <name>` shows every filter and its state.
 
 ### Soft filters
 
@@ -161,11 +166,13 @@ npm run scan -- --profile <name>
 | Try a scan without saving | `npm run scan -- --profile <name> --dry-run` |
 | One source group only | `npm run scan -- --source ats` (or `sites`, `boards`) |
 | Check one company's board | `npm run scan -- --source ats --company "<name>" --dry-run` |
+| One region only | `npm run scan -- --region india` (or `world`) |
 | Only read missing descriptions | `npm run scan -- --source descriptions` |
 | See which jobs your rules rejected | `npm run scan -- --why` |
 | Open the dashboard | `npm run dashboard` → http://localhost:4310 |
 | Fit-score jobs | **Apply soft filtering** on a dashboard list, or `npm run score -- --region india --limit 50` |
 | Track your applications | `npm run tracker` · `npm run tracker -- status <id> Interview --note "..."` |
+| List or check your hard filters | `npm run filter -- list --profile <name>` · `npm run filter -- check <key> --profile <name>` |
 | Run the tests | `npm test` |
 
 ## Dashboard
@@ -227,6 +234,7 @@ companies to track".
 profiles/<name>/                 one person (git-ignored, except profiles/example/)
   profile.yml, cv.md             facts and the fit block the scorer reads
   soft-filters.yml               preferences, as plain sentences
+  filters/                       your own hard filters, if any
   search/search.yml              title, location, salary, age, filters_off
   search/companies.yml           company hiring boards to scan
   search/job-sites.yml           Indeed / Naukri / LinkedIn searches
@@ -234,6 +242,15 @@ profiles/<name>/                 one person (git-ignored, except profiles/exampl
 data/profiles/<name>/            found jobs (pipeline-india.tsv, pipeline-world.tsv), applications (git-ignored)
 config/                          shared settings: scan pacing, job sites, scoring
 ```
+
+## Extras
+
+Two separate tools, both with no personal data in them. Your details stay on your machine.
+
+- [`chrome-autofill/`](chrome-autofill/README.md): a Chrome extension that fills application forms with details you save
+  in its popup. It never clicks Submit.
+- [`interview-prep/`](interview-prep/README.md): a template that turns Claude Code into a mock interview coach, with an
+  optional voice recorder. Copy it before you use it, so your answers and scores don't end up in git.
 
 ## Future direction: applying
 

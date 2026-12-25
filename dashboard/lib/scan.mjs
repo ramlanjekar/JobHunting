@@ -94,7 +94,7 @@ function startTail(run) {
   run.tailTimer = setInterval(() => run.tail.read(), 500);
 }
 
-export function runScan({ source = 'all', company = '', dryRun = false, why = false } = {}, onDone) {
+export function runScan({ source = 'all', region = '', company = '', dryRun = false, why = false } = {}, onDone) {
   if (running) throw new Error('A scan is already running');
   const args = [path.join(ROOT, 'src/scan.mjs')];
   const profile = activeProfile();
@@ -102,6 +102,7 @@ export function runScan({ source = 'all', company = '', dryRun = false, why = fa
   const scanFile = F.scan; // the person selected when the scan started
   if (company) args.push('--company', company);
   else if (source && source !== 'all') args.push('--source', source);
+  if (region === 'india' || region === 'world') args.push('--region', region);
   if (dryRun) args.push('--dry-run');
   if (why) args.push('--why');
   const logFile = path.join(profileDataDir(profile), 'scan-live.log');
@@ -117,7 +118,7 @@ export function runScan({ source = 'all', company = '', dryRun = false, why = fa
     child.unref();
     writeJson(LIVE, { pid: child.pid, startedAt: run.startedAt, args: run.args, log: logFile, scanFile, dryRun, profile });
   }
-  const desc = [company ? `company “${company}”` : `source ${source}`, dryRun && 'dry run'].filter(Boolean).join(', ');
+  const desc = [company ? `company “${company}”` : `source ${source}`, region && (region === 'india' ? 'India only' : 'rest of world only'), dryRun && 'dry run'].filter(Boolean).join(', ');
   log('scan', `Scan started (${desc})`);
   emit('scan', { running: true });
   startTail(run);

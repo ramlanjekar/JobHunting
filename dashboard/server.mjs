@@ -26,7 +26,8 @@ import { allPlaces } from './public/js/group.js';
 import * as scorer from './lib/score.mjs';
 import { listJobs } from './lib/lists.mjs';
 import { searchConfig, saveSearchConfig, sources, toggleSource, addCompany, setCandidate, filtersOffNow, saveFiltersOff } from './lib/configs.mjs';
-import { HARD_FILTERS } from '../src/lib/hardfilters.mjs';
+import { hardFiltersFor } from '../src/lib/hardfilters.mjs';
+import { filtersDir } from '../src/lib/custom-filters.mjs';
 import { runScan, stopScan, scanState } from './lib/scan.mjs';
 import * as runner from './lib/runner.mjs';
 
@@ -87,9 +88,10 @@ function pageJobs(pipeline, apps, profile) {
 // The job list is the slow part (every row through every filter) and by far the biggest, while most updates (a log line, a
 // queue step) don't touch it. So it is built again only when something it is made from changed.
 let built = { key: '', jobs: [] };
+const ownFilters = (profile) => { try { return fs.readdirSync(filtersDir(profile)).filter((f) => f.endsWith('.cjs')).sort().map((f) => path.join(filtersDir(profile), f)); } catch { return []; } };
 function jobsNow(pipeline, apps, profile) {
   const at = (f) => { try { const s = fs.statSync(f); return `${s.mtimeMs}:${s.size}`; } catch { return ''; } };
-  const inputs = [...Object.values(pipelineFiles()), files().applications, F.notes, path.join(path.dirname(F.notes), 'skip-reasons.json'), FIT_FILE, CLOSED_FILE, path.join(ROOT, 'config/scoring.yml'), path.join(ROOT, searchRel(profile || 'example', 'search.yml')), path.join(ROOT, searchRel('example', 'search.yml'))];
+  const inputs = [...Object.values(pipelineFiles()), files().applications, F.notes, path.join(path.dirname(F.notes), 'skip-reasons.json'), FIT_FILE, CLOSED_FILE, path.join(ROOT, 'config/scoring.yml'), path.join(ROOT, searchRel(profile || 'example', 'search.yml')), path.join(ROOT, searchRel('example', 'search.yml')), ...(profile ? [path.join(PROFILES, profile, 'profile.yml'), ...ownFilters(profile)] : [])];
   const queue = runner.queue().items.map((i) => [i.profile, i.jobId, i.state]);
   const key = crypto.createHash('sha1').update(JSON.stringify([profile, today(), jobsStale, inputs.map(at), queue])).digest('hex');
   if (key !== built.key) built = { key, jobs: pageJobs(pipeline, apps, profile) };
@@ -112,7 +114,7 @@ function bootstrap({ have } = {}) {
   return {
     today: today(), settings: st, profile, profiles: listProfiles(), states: STATES,
     jobsVersion: key, jobs: have === key ? undefined : jobs, apps, runs: readTsv('runs').reverse(), scan: { running: scan.running, lines: scan.lines.slice(-200), last: scan.last },
-    search: searchConfig(), hardFilters: HARD_FILTERS, filtersOff: filtersOffNow(), skipReasons: SKIP_REASONS, sources: sources(scan.last),
+    search: searchConfig(), hardFilters: hardFiltersFor(profile), filtersOff: filtersOffNow(), skipReasons: SKIP_REASONS, sources: sources(scan.last),
     queue: q, window: runner.windowInfo(), activity: activity(300), profileInfo: profileInfo(profile), scoring: scorer.state(),
   };
 }
@@ -276,7 +278,8 @@ const ROUTES = {
   // Hard filters switched on or off from the Jobs page; the page reloads its lists with them ("Refresh list").
   'POST /api/filters/hard': ({ off }) => {
     const out = saveFiltersOff([].concat(off || []).map(String));
-    const names = (keys) => keys.map((k) => HARD_FILTERS.find((f) => f.key === k)?.label || k).join(', ');
+    const all = hardFiltersFor(settings().profile);
+    const names = (keys) => keys.map((k) => all.find((f) => f.key === k)?.label || k).join(', ');
     log('you', out.length ? `Hard filters switched off: ${names(out)}` : 'All hard filters on');
     changed('filters');
     return { off: out };

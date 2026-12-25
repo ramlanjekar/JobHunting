@@ -4,7 +4,7 @@ Job search for one or more people (one folder each in `profiles/`). Node scripts
 deterministic work; Claude does judgment (fit, CV intake, answer drafting).
 
 ## Commands
-- `npm run scan -- --profile <name>` (`--dry-run`, `--company <name>`, `--source ats|sites|boards`, `--why`): read
+- `npm run scan -- --profile <name>` (`--dry-run`, `--company <name>`, `--source ats|sites|boards`, `--region india|world`, `--why`): read
   the person's company boards, Job Sites searches and job boards (`profiles/<name>/search/*.yml`), drop the
   jobs that fail a cheap hard filter (title, location, salary, age), add the new ones to `data/profiles/<name>/pipeline-india.tsv` /
   `pipeline-world.tsv`. Rejected jobs are never saved
@@ -39,6 +39,8 @@ deterministic work; Claude does judgment (fit, CV intake, answer drafting).
 - Job Sites run side by side, each site at its own pace (`config/job-sites.yml` `site_pace`): only LinkedIn needs a pause.
 - AIHawk: a scan downloads its whole 14-day window on purpose. Measured 2026-12-21: the dataset adds many jobs days late
   with an older date, so "only the new days" would have missed 175 of 887 new jobs with a confirmed date in the window.
+- `npm run filter -- list | check <key> --profile <name>`: every hard filter of a person, or a test of one of their own
+  (`src/filter-check.mjs`; changes nothing, exit code 1 = not safe to use yet).
 - `npm test`: unit tests (filters, boards, lists, fit scoring, auto-fill planner, click guard).
 - `npm run dashboard`: the web dashboard on http://localhost:4310 (`dashboard/`). One list
   per region (what passes the hard filters), apply queue, applications table, filters, scan &
@@ -66,6 +68,10 @@ deterministic work; Claude does judgment (fit, CV intake, answer drafting).
   sponsorship abroad, immediate joining, part-time, or remote only from another country. Soft wording, soft
   headings, alternatives and other roles keep the job: a good job must never be dropped, a bad one may slip
   through. `test/jd-rules.test.mjs` holds 192 adversarial cases that must stay kept.
+- The description rules follow the person's `profile.yml` (`personFacts` in `src/lib/profile.mjs`: years, notice, languages,
+  countries, `blocklist`); a fact not written down never drops a job. A person's own filters are
+  `profiles/<name>/filters/<key>.cjs` with `<key>.cases.json` (`src/lib/custom-filters.mjs`): dashboard only, used only once
+  a second review sets `reviewed: true`.
 - Role grouping, the last list step (2026-12-21, `src/lib/roles.mjs`, `dashboard/public/js/group.js`; both regions, never
   across them): same company and title is one row, whatever the country or city; clicking the company lists each posting.
   A wrong merge hides a job, so doubt keeps postings apart: descriptions are compared without HTML and company
@@ -83,6 +89,11 @@ deterministic work; Claude does judgment (fit, CV intake, answer drafting).
 - Skip reasons (2026-12-21, `src/lib/skips.mjs`): every Skip on the dashboard asks why; answers go to
   `data/profiles/<name>/skip-reasons.json`, one entry per role, removed when the job is restored. Stored only: the user will
   decide later how to use them, so no filter or scoring reads them.
+
+## Separate tools (templates, public: never put a real person's data in them)
+- `chrome-autofill/`: Chrome extension that fills forms from details saved in its popup (chrome.storage); never submits.
+  `defaults.js` stays blank; its test pages use the invented person in `test/sample-data.js`.
+- `interview-prep/`: mock interview coach. A person works in a copy (outside the repo or in `data/interview-prep/<name>/`).
 
 ## Rules
 - Submit an application only after the user's explicit yes in chat for that one application

@@ -11,6 +11,7 @@
 // (shared technical limits). See src/lib/settings.mjs.
 //
 //   npm run scan [-- --profile <name>]   # everything (the only profile is picked when there is one)
+//   npm run scan -- --region india       # only jobs in India (or remote and open to India); world = everywhere else
 //   npm run scan -- --source ats         # only company boards (also: sites, boards, all)
 //   npm run scan -- --source boards --boards wellfound           # Internshala / HN / Wellfound
 //   npm run scan -- --source sites --sites linkedin,glassdoor    # override the Job Sites sites
@@ -31,6 +32,7 @@ import { readTsv, appendTsv, nextId, today, fmtSalary, useProfile } from './lib/
 import { resolveProfileName } from './lib/profile.mjs';
 import { searchConfig, companiesFor, jobSitesConfig, boardsConfig, scanSettings, searchRel } from './lib/settings.mjs';
 import { saveJd, readJd } from './lib/jd.mjs';
+import { parseRegion, narrowSources } from './lib/scan-region.mjs';
 
 const args = process.argv.slice(2);
 const flag = (f) => args.includes(f);
@@ -43,8 +45,9 @@ setHttpDefaults(limits.http);
 
 const search = searchConfig(profile);
 const companies = companiesFor(profile);
-const sitesCfg = jobSitesConfig(profile);
-const boardsCfg = boardsConfig(profile);
+let region = null;
+try { region = parseRegion(opt('--region')); } catch (e) { console.error(e.message); process.exit(1); }
+const { sites: sitesCfg, boards: boardsCfg, skipped: notRead } = narrowSources(region, jobSitesConfig(profile), boardsConfig(profile));
 const only = opt('--company')?.toLowerCase();
 // --company means "check this board", so it implies ATS only. "jobspy" is the old name of "sites".
 const source = (opt('--source') || (only ? 'ats' : 'all')).replace(/^jobspy$/, 'sites');
@@ -53,7 +56,7 @@ if (!['ats', 'sites', 'boards', 'all', 'descriptions'].includes(source)) {
   process.exit(1);
 }
 const runAts = source === 'ats' || source === 'all';
-const runSites = source === 'sites' || (source === 'all' && sitesCfg.enabled === true);
+const runSites = (source === 'sites' && sitesCfg.searches.length > 0) || (source === 'all' && sitesCfg.enabled === true);
 const runBoards = source === 'boards' || source === 'all';
 
 const targets = runAts
@@ -72,6 +75,7 @@ const setLpa = buildSalaryFilter(search.salary); // only for its side effect: it
 const cheap = buildCheapFilter(search);
 const off = filtersOff(search);
 const failsCheap = (row) => active(cheap(row), off)[0];
+const elsewhere = (j) => region && regionOf(j) !== region; // --region: a job of the other region is left for its own scan
 const toRow = (j) => ({
   found: today(), region: regionOf(j), company: j.company, title: j.title, location: j.location || '', workplace: j.workplace || '',
   lpa: j.lpa ?? '', salary: fmtSalary(j.salary), posted: (j.postedAt || '').slice(0, 10), url: j.url, source: j.source, status: 'new',
@@ -144,6 +148,7 @@ const boardsRun = !runBoards
       // A salary the board has not handed over yet may still come with the job's page, so it decides nothing here.
       const keep = (j) => {
         setLpa(j);
+        if (elsewhere(j)) return false;
         return titleOk(j.title).ok && !active(cheap(toRow(j)), off).some((d) => d.key !== 'salary' || j.lpa != null);
       };
       const res = await boards.fetchAll(boardsCfg, opt('--boards')?.split(','), { keep });
@@ -161,7 +166,9 @@ const dropped = {};
 const droppedSamples = [];
 const perReason = {};
 const matched = [];
+let otherRegion = 0;
 for (const job of all) {
+  if (elsewhere(job)) { otherRegion++; continue; }
   setLpa(job);
   const t = titleOk(job.title); // your keywords always count, also with the title rules switched off
   const fail = t.ok ? failsCheap(toRow(job)) : null;
@@ -221,7 +228,7 @@ if (!flag('--dry-run')) {
   const t0 = Date.now();
   try {
     const inScope = (r) => !only || String(r.company).toLowerCase().includes(only); // --company: only its jobs
-    const open = readTsv('pipeline').filter((r) => r.status !== 'skipped' && inScope(r) && !failsCheap(r));
+    const open = readTsv('pipeline').filter((r) => r.status !== 'skipped' && inScope(r) && (!region || r.region === region) && !failsCheap(r));
     after = await finishJobs(open, { companies, live, settings: limits.descriptions, log: (l) => console.log(l) });
   } catch (e) { errors.push(`descriptions: ${e.message}`); }
   timings.descriptions = `${Math.round((Date.now() - t0) / 1000)}s`;
@@ -230,6 +237,7 @@ if (!flag('--dry-run')) {
 // ---------- report ----------
 const bySource = all.reduce((m, j) => ((m[j.source] = (m[j.source] || 0) + 1), m), {});
 console.log(`\nProfile: ${profile}`);
+if (region) console.log(`Only ${region === 'india' ? 'India' : 'rest of world'}: ${otherRegion} jobs of the other region left out${notRead.length ? `; not read: ${notRead.join(', ')}` : ''}.`);
 console.log(`Scanned ${targets.length} companies${runSites ? ` + ${(sitesCfg.searches || []).length} Job Sites searches` : ''}${runBoards ? ` + ${Object.keys(boardCounts).length} boards` : ''}, ${all.length} jobs.`);
 if (runBoards) console.log(`Boards: ${Object.entries(boardCounts).map(([k, v]) => `${k} ${v}`).join(', ') || 'none enabled'}`);
 for (const n of boardNotes) console.log(`  ${n}`);
@@ -268,4 +276,4 @@ if (flag('--why') && droppedSamples.length) {
   console.log('\nSample of rejected jobs:');
   for (const [reason, j] of droppedSamples) console.log(`  [${reason}] ${j.company} | ${j.title} | ${j.location}`);
 }
-console.log(`\nNext: \`npm run score -- --profile ${profile}\` to fit-score them, or \`npm run dashboard\`.`);
+console.log(`\nNext: \`npm run score -- --profile ${profile}${region ? ` --region ${region}` : ''}\` to fit-score them, or \`npm run dashboard\`.`);

@@ -8,7 +8,7 @@ export const S = {
   view: 'jobs', region: 'india', list: 'jobs', picked: new Set(), q: '', wp: '', src: '', sort: 'fit', newOnly: false,
   appsRegion: '', actFilter: '', busy: {}, scanLines: null,
   draftSearch: null, searchDirty: false,
-  scanOpts: { source: 'all', company: '', dryRun: false, why: false }, editCand: null, editAns: null, cvOutput: null,
+  scanOpts: { source: 'all', region: '', company: '', dryRun: false, why: false }, editCand: null, editAns: null, cvOutput: null,
   drawerJob: null,
   hardDraft: null, // hard filters switched off on the Jobs page but not yet applied (Refresh list)
   hardOpen: false, // the filter switches are folded away until "Filters" is pressed

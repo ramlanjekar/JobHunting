@@ -113,7 +113,7 @@ function renderHard(all) {
       <span class="sub">Search rules also decide what a scan saves: a job one of them rejects is not kept. Switch a filter off, then refresh. <button class="lnk" data-view-link="filters">Edit the rules →</button></span>
       <span class="acts">${changes ? `<span class="delta">${delta}</span><button class="btn sm ghost" id="hardDiscard">Discard</button>` : ''}
       <button class="btn sm ${changes ? 'hot' : ''}" id="hardRefresh" ${changes ? '' : 'disabled title="Switch a filter on or off first"'}>↻ Refresh list${changes ? ` · ${changes} change${changes === 1 ? '' : 's'}` : ''}</button></span></div>
-    <div class="hard-row"><div class="hard-g">${group('search', 'Search rules')}${group('check', 'Postings')}${group('jd', 'Description rules')}</div></div>`;
+    <div class="hard-row"><div class="hard-g">${group('search', 'Search rules')}${group('check', 'Postings')}${group('jd', 'Description rules')}${D.hardFilters.some((f) => f.group === 'own') ? group('own', 'Your own') : ''}</div></div>`;
 }
 function outWhy(j) {
   const h = j.hard.filter((d) => !hardSaved().has(d.key));

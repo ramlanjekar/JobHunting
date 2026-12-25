@@ -3,7 +3,8 @@
 import { activeProfile } from '../../src/lib/store.mjs';
 import { plausibleLpa } from '../../src/lib/filters.mjs';
 import { searchConfig } from '../../src/lib/settings.mjs';
-import { buildHardFilter, filtersOff, active, saveVerdicts } from '../../src/lib/hardfilters.mjs';
+import { personOf } from '../../src/lib/profile.mjs';
+import { buildHardFilter, customFilters, filtersOff, active, saveVerdicts } from '../../src/lib/hardfilters.mjs';
 
 const daysSince = (d) => (d && !isNaN(Date.parse(d)) ? Math.floor((Date.now() - Date.parse(d)) / 86400000) : null);
 
@@ -27,8 +28,9 @@ export function enrich(row, fit) {
 
 /** hard: every filter the job fails, switched off or not. listed: it fails none that is on. */
 export function listJobs(rows, { profile = activeProfile(), fits = {}, search = searchConfig(profile), deps } = {}) {
-  const hardOf = buildHardFilter(search, deps);
-  const off = filtersOff(search);
+  const custom = customFilters(profile);
+  const hardOf = buildHardFilter(search, { profile, person: personOf(profile), custom, ...deps });
+  const off = filtersOff(search, custom.map((c) => c.key));
   const jobs = rows.map((r) => { const hard = hardOf(r); return { ...enrich(r, fits[r.url]), hard, listed: !active(hard, off).length }; });
   saveVerdicts();
   return jobs;

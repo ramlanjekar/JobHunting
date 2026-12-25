@@ -6,7 +6,11 @@
 //   the rest needs the description or the web, so it runs only on saved jobs, when the dashboard builds its lists:
 //   fake / junk postings (src/lib/fakefilter.mjs)
 //   closed postings, only with proof (src/lib/closed.mjs)
+//   blocked companies (profile.yml `blocklist`)
 //   description rules (src/lib/jd-rules.mjs): experience, sponsorship, language, joiner, part_time, remote_only_abroad
+//   the person's own filters (src/lib/custom-filters.mjs, profiles/<name>/filters/)
+//
+// The description rules follow the person's profile.yml (personFacts): someone with 5 years keeps the "5+ years" jobs.
 //
 // A switched-off filter is listed in search.yml `filters_off`. Every check runs whatever is switched off, so the
 // dashboard can show how many jobs each one catches; `active(drops, off)` keeps the ones that count.
@@ -17,9 +21,11 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { DATA, logActivity } from './store.mjs';
+import { personOf } from './profile.mjs';
+import { listCustom, runCustom } from './custom-filters.mjs';
 import { buildTitleFilter, buildLocationFilter, buildAgeFilter, keywordRegex } from './filters.mjs';
 import { judgeJob } from './fakefilter.mjs';
-import { RULES } from './jd-rules.mjs';
+import { RULES, CANDIDATE } from './jd-rules.mjs';
 import { readJd } from './jd.mjs';
 import { closedMap } from './closed.mjs';
 
@@ -30,9 +36,10 @@ export const HARD_FILTERS = [
   { key: 'age', group: 'search', label: 'Posting age', hint: 'Posted more than search.yml `max_posting_age_days` ago' },
   { key: 'closed', group: 'check', label: 'Closed posting', hint: 'Proven closed by the last scan: gone from the company\'s live job board and its own page, or the site says it was taken down' },
   { key: 'fake', group: 'check', label: 'Fake or junk posting', hint: 'Fee demands, open applications, scam pitches, WhatsApp-only contact' },
+  { key: 'blocked', group: 'check', label: 'Blocked companies', hint: 'Companies on your list in profile.yml `blocklist` (whole words)' },
   { key: 'experience', group: 'jd', label: 'Years of experience', hint: 'The description firmly asks 3+ years (4+ when it hedges)' },
   { key: 'sponsorship', group: 'jd', label: 'No visa sponsorship', hint: 'Jobs abroad: no sponsorship, citizens only, clearance' },
-  { key: 'language', group: 'jd', label: 'Other language', hint: 'Another language required, or the description is not in English' },
+  { key: 'language', group: 'jd', label: 'Other language', hint: 'Requires, or is written in, a language you don\'t work in' },
   { key: 'joiner', group: 'jd', label: 'Immediate joiners', hint: 'Immediate joiners only, or a notice period of 30 days or less' },
   { key: 'part_time', group: 'jd', label: 'Part-time or gig', hint: 'Part-time, freelance, gig or a few hours a week' },
   { key: 'remote_only_abroad', group: 'jd', label: 'Remote, not from India', hint: 'Remote but limited to a region that leaves India out' },
@@ -40,8 +47,35 @@ export const HARD_FILTERS = [
 export const HARD_KEYS = HARD_FILTERS.map((f) => f.key);
 const JD_KEYS = HARD_FILTERS.filter((f) => f.group === 'jd').map((f) => f.key);
 
-/** The switched-off filter keys from a search.yml object. */
-export const filtersOff = (search = {}) => (Array.isArray(search.filters_off) ? search.filters_off.map(String).filter((k) => HARD_KEYS.includes(k)) : []);
+/** A person's own filters that are ready to use: reviewed, and not broken. */
+export const customFilters = (profile) => listCustom(profile, HARD_KEYS).filter((c) => c.filter?.reviewed === true);
+
+/** How a rule reads for this person, where their profile changes it. */
+function hintFor(key, p) {
+  if (key === 'experience') {
+    if (p.years == null) return 'Drops nothing until your full-time years are in your profile';
+    const min = Math.floor(p.years + CANDIDATE.toleranceYears) + 1;
+    return `The description firmly asks ${min}+ years (${min + 1}+ when it hedges); you have ${p.years}`;
+  }
+  if (key === 'joiner') {
+    if (p.joinNow) return 'Drops nothing: you can join immediately';
+    if (p.joinNow == null && p.noticeDays == null) return 'Drops nothing until your joining date or notice period is in your profile';
+    if (p.noticeDays != null) return `Immediate joiners only, or a notice period shorter than your ${p.noticeDays} days`;
+  }
+  if ((key === 'sponsorship' || key === 'remote_only_abroad') && p.countries.some((c) => !/^india$/i.test(c))) return `Drops nothing: you can work in ${p.countries.join(', ')} without sponsorship`;
+  return null;
+}
+/** The filters as the dashboard shows them to one person: the built-in ones, then their own (group 'own'). */
+export function hardFiltersFor(profile) {
+  const p = personOf(profile);
+  return [
+    ...HARD_FILTERS.map((f) => ({ ...f, hint: (p && hintFor(f.key, p)) || f.hint })),
+    ...customFilters(profile).map(({ key, filter }) => ({ key, group: 'own', label: String(filter.label), hint: String(filter.hint) })),
+  ];
+}
+
+/** The switched-off filter keys from a search.yml object. `own`: the keys of the person's own filters. */
+export const filtersOff = (search = {}, own = []) => (Array.isArray(search.filters_off) ? search.filters_off.map(String).filter((k) => HARD_KEYS.includes(k) || own.includes(k)) : []);
 /** The drops that count with these filters switched off. */
 export const active = (drops, off = []) => drops.filter((d) => !off.includes(d.key));
 
@@ -71,7 +105,7 @@ export function detectLang(text) {
 const CACHE = path.join(DATA, 'jd-verdicts.json');
 const here = path.dirname(fileURLToPath(import.meta.url));
 const VERSION = crypto.createHash('sha1')
-  .update(['jd-rules.mjs', 'fakefilter.mjs', 'hardfilters.mjs'].map((f) => fs.readFileSync(path.join(here, f), 'utf8')).join('\n'))
+  .update(['jd-rules.mjs', 'fakefilter.mjs', 'hardfilters.mjs', 'custom-filters.mjs', 'profile.mjs'].map((f) => fs.readFileSync(path.join(here, f), 'utf8')).join('\n'))
   .digest('hex').slice(0, 12);
 let memo = null;
 let dirty = false;
@@ -95,6 +129,7 @@ export function saveVerdicts() {
 export function resetVerdicts() { memo = {}; dirty = true; }
 
 const sigOf = (row, region) => [row.title, row.company, row.location, row.workplace, region].join('|');
+const tagOf = (person, custom = []) => (person || custom.length ? crypto.createHash('sha1').update(JSON.stringify([person, custom.map((f) => [f.key, f.hash])])).digest('hex').slice(0, 10) : '');
 const evidence = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 300);
 
 // A crashing rule is logged once per rule per process, so a broken rule shows in the Activity log without flooding it.
@@ -108,23 +143,32 @@ function ruleCrashed(key, row, e) {
 /** Description-based drops for one pipeline row: [{ key, why, evidence }]. Cached per URL. */
 export function descriptionDrops(row, region, deps = {}) {
   const c = cache();
-  const sig = sigOf(row, region);
-  const hit = c[row.url];
+  const { person = null, custom = [] } = deps;
+  // The verdicts depend on the person's facts and own filters, so each person has their own entries.
+  const id = deps.profile ? `${deps.profile}|${row.url}` : row.url;
+  const sig = `${sigOf(row, region)}|${deps.tag ?? tagOf(person, custom)}`;
+  const hit = c[id];
   // A job seen without a description is checked again once its description arrives (a later scan).
   if (hit && hit.sig === sig && (hit.jd || !deps.hasText?.(row))) return hit.drops;
   const text = deps.text ? deps.text(row) : readJd(row.url)?.text || '';
   const drops = [];
   const fake = judgeJob({ url: row.url, title: row.title, company: row.company, description: text });
   if (fake.verdict === 'drop') drops.push({ key: 'fake', why: `looks fake or junk: ${fake.reasons.join(', ').replace(/_/g, ' ')}`, evidence: '' });
+  const job = { text, title: row.title || '', location: row.location || '', region, workplace: row.workplace || '', lang: detectLang(text) };
   if (text.trim()) {
-    const job = { text, title: row.title || '', location: row.location || '', region, workplace: row.workplace || '', lang: detectLang(text) };
     for (const k of JD_KEYS) {
       let r;
-      try { r = RULES[k](job); } catch (e) { r = { drop: false }; ruleCrashed(k, row, e); } // a rule that throws keeps the job
+      try { r = RULES[k](job, person); } catch (e) { r = { drop: false }; ruleCrashed(k, row, e); } // a rule that throws keeps the job
       if (r.drop) drops.push({ key: k, why: r.why, evidence: evidence(r.evidence) });
     }
   }
-  c[row.url] = { sig, jd: !!text.trim(), drops };
+  const more = { ...job, company: row.company || '', lpa: Number(row.lpa) > 0 ? Number(row.lpa) : null, posted: row.posted || '', url: row.url };
+  for (const { key, filter } of custom) {
+    const r = runCustom(filter, { ...more }, person);
+    if (r.error) ruleCrashed(key, row, new Error(r.error));
+    if (r.drop) drops.push({ key, why: r.why, evidence: evidence(r.evidence) });
+  }
+  c[id] = { sig, jd: !!text.trim(), drops };
   dirty = true;
   return drops;
 }
@@ -159,14 +203,20 @@ export function buildCheapFilter(search = {}) {
 /**
  * A function row -> every hard filter the row fails: [{ key, why, evidence }], whatever is switched off.
  * `search` is the person's search.yml (searchConfig(profile)). `row.region` must be 'india' or 'world'.
+ * deps: { profile, person: personOf(profile), custom: customFilters(profile) } makes the rules follow one person.
  */
 export function buildHardFilter(search = {}, deps = {}) {
   const cheap = buildCheapFilter(search);
   const d = { hasText: hasJdFile, ...deps };
+  d.tag = tagOf(d.person, d.custom);
+  // Whole words: blocking "Meta" must not hide "Metaphor".
+  const blocked = (d.person?.blocked || []).map((b) => [b, keywordRegex(`word:${b}`)]);
   const closed = deps.closed || closedMap();
   return (row) => {
     const out = cheap(row);
     if (closed[row.url]) out.push({ key: 'closed', why: `closed: ${closed[row.url].proof}`, evidence: `checked ${String(closed[row.url].at).slice(0, 10)}` });
+    const no = blocked.find(([, re]) => re.test(row.company || ''));
+    if (no) out.push({ key: 'blocked', why: `you blocked "${no[0]}"`, evidence: row.company });
     out.push(...descriptionDrops(row, row.region === 'india' ? 'india' : 'world', d));
     return out;
   };

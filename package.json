@@ -17,6 +17,7 @@
     "test": "node --test test/*.test.mjs",
     "dashboard": "node dashboard/server.mjs",
     "score": "node src/score.mjs",
+    "filter": "node src/filter-check.mjs",
     "setup": "npm install && npx playwright install chromium && npm run setup:python"
   },
   "dependencies": {

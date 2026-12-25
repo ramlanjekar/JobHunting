@@ -64,6 +64,41 @@ export function loadProfile(name) {
   };
 }
 
+// ---------- facts the hard filters check a posting against ----------
+const said = (v) => String(v ?? '').trim().toLowerCase();
+const strs = (v) => (Array.isArray(v) ? v : v ? [v] : []).map((x) => String(x).trim()).filter(Boolean);
+
+/**
+ * What a person can and can't meet, from a parsed profile.yml. A fact that is not written down is null (or an empty
+ * list), and the rule that needs it then keeps the job: a filter never drops a job on a guess.
+ *   years        full-time years of experience        joinNow     can start at once: true | false | null
+ *   noticeDays   notice period in days                languages   languages they work in
+ *   countries    countries they can work in without sponsorship
+ *   blocked      companies they never want to see
+ */
+export function personFacts(data = {}) {
+  const c = data?.candidate || {};
+  const fit = data?.fit || {};
+  const years = parseFloat(String(c.years_experience ?? '').replace(',', '.'));
+  const notice = said(c.notice_period);
+  const n = notice.match(/(\d+)\s*(day|week|month)?/);
+  const immediate = /^(immediate|none|no notice)/.test(notice);
+  const join = said(fit.can_join_immediately);
+  return {
+    years: Number.isFinite(years) && years >= 0 ? years : null,
+    joinNow: /^(yes|true)\b/.test(join) || (!join && immediate) ? true : /^(no|false)\b/.test(join) ? false : null,
+    noticeDays: n ? Number(n[1]) * ({ week: 7, month: 30 }[n[2]] || 1) : immediate ? 0 : null,
+    languages: strs(fit.languages),
+    countries: strs(fit.countries),
+    blocked: strs(data?.blocklist),
+  };
+}
+/** personFacts of a profile folder; null when there is no such profile (the rules then use their defaults). */
+export function personOf(name) {
+  const file = name && path.join(PROFILES, name, 'profile.yml');
+  return file && fs.existsSync(file) ? personFacts(YAML.parse(fs.readFileSync(file, 'utf8')) || {}) : null;
+}
+
 // ---------- soft filters (profiles/<name>/soft-filters.yml) ----------
 // Plain-language rules that Claude judges against the job description at apply time. Code only checks
 // the file's shape so the dashboard can list the rules; it never evaluates them.

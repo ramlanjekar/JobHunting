@@ -6,6 +6,8 @@
 // Tested on 70 jobs labelled by Haiku and 193 adversarial cases from three Sonnet audit rounds
 // (test/jd-rules.test.mjs, test/fixtures/jd-rules-cases.json).
 //
+// Each rule also takes the person's facts (personFacts in profile.mjs) and never drops a job for something they can
+// meet; a fact missing from their profile keeps the job. Without a person the defaults apply.
 // Defaults fit a candidate with 0 full-time years (internships only), joining months after the posting,
 // an Indian citizen in India (needs a visa abroad), working in English.
 // RULES[name](job) takes { text, title, location, region: 'india'|'world', workplace, lang }; `lang` is the
@@ -31,8 +33,8 @@ export const units = (t) =>
   t.split(/\n|(?<=[.!?;])\s+(?=[A-Z0-9*•\-])|\s[•·▪●]\s|\s\*\s|\s-\s(?=[A-Z])/).map((s) => s.trim()).filter((s) => s.length > 3);
 
 // Wording that makes a requirement soft. Shared by all rules.
-const SOFT = /\b(prefer|preferred|preferably|preferable|not strictly|not essential|not a dealbreaker|exceptions can be made|can apply too|still reach out|hire for (attitude|potential)|we value|preference|nice[- ]to[- ]have|good[- ]to[- ]have|bonus|a plus|plus point|advantage\w*|desirable|desired|would be (great|helpful|nice)|helpful|optional|not required|not mandatory|not necessary|not needed|isn'?t (required|needed|necessary)|no need|not a (must|blocker|requirement)|welcome[ds]?|an asset|big pro|appreciated|valued|differentiator|nice thing|encourag\w*|consider(ed)? all|may be considered|we hire on skill|will train|we train|hungry learner)\b/i;
-const NEGATED = /\b(not|no|never|isn'?t|aren'?t|don'?t|doesn'?t|without)\b/i;
+export const SOFT = /\b(prefer|preferred|preferably|preferable|not strictly|not essential|not a dealbreaker|exceptions can be made|can apply too|still reach out|hire for (attitude|potential)|we value|preference|nice[- ]to[- ]have|good[- ]to[- ]have|bonus|a plus|plus point|advantage\w*|desirable|desired|would be (great|helpful|nice)|helpful|optional|not required|not mandatory|not necessary|not needed|isn'?t (required|needed|necessary)|no need|not a (must|blocker|requirement)|welcome[ds]?|an asset|big pro|appreciated|valued|differentiator|nice thing|encourag\w*|consider(ed)? all|may be considered|we hire on skill|will train|we train|hungry learner)\b/i;
+export const NEGATED = /\b(not|no|never|isn'?t|aren'?t|don'?t|doesn'?t|without)\b/i;
 
 // ---------- 1. experience ----------
 const WORDNUM = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15 };
@@ -80,6 +82,7 @@ const REPLACES_YEARS = /\b(or (an? )?(equivalent|comparable)|in lieu|or (an? )?(
 const NAUKRI_TEMPLATE_HEAD = /\b(desired|preferred) candidate profile\b/i;
 const isHeading = (s) => s.length <= 80 && !/\d\s*\+?\s*(years?|yrs?)\b/i.test(s) && (/:\s*$/.test(s) || (s.length <= 50 && !/[.!?;,]/.test(s) && !/\d/.test(s)));
 export function experienceRule(text, title = '', c = CANDIDATE) {
+  if (c.years == null) return { drop: false, why: 'their years of experience are not in the profile' };
   const t = clean(text);
   const lenient = t.match(TEXT_LENIENT);
   if (lenient) return { drop: false, why: 'posting is lenient on years', evidence: lenient[0] };
@@ -142,8 +145,11 @@ const NO_SPONSOR = [
 ];
 // Sentences that only look like a refusal.
 const SPONSOR_EXCUSE = /\b(interns?|basic qualifications|worry about|fees?|cost of|if you are applying from|entity|sister company|other teams|partner|j-1|blue card|no need for|not need|does not need to be|do not need to be|don'?t need to be|employees do not need|in (your|their) (location|country) of residence|where (you|they) (reside|are located|live)|except|but (we )?(do|will|can) sponsor|cap[- ]exempt|spouse|for contractors|on[- ]site roles|opt|cpt|preferred|a plus|nice to have|not required|no sponsorship (is )?(required|needed)|abroad|outside the (us|u\.s\.|country)|handles)\b/i;
-export function sponsorshipRule(text, region, location = '', workplace = '') {
+// Someone who may work abroad without a visa is judged by the fit score instead: which country a posting means is often unclear.
+const worksAbroad = (person) => !!person?.countries?.some((c) => !/^india$/i.test(c));
+export function sponsorshipRule(text, region, location = '', workplace = '', person = null) {
   if (region !== 'world') return { drop: false, why: 'job in India' };
+  if (worksAbroad(person)) return { drop: false, why: 'can work abroad without sponsorship' };
   const t = clean(text);
   if (WORKS_FROM_INDIA(t, location, workplace)) return { drop: false, why: 'remote job open to India; no visa needed' };
   const yes = t.match(SPONSOR_YES);
@@ -169,10 +175,16 @@ const LANG_REQ = new RegExp([
 const LANG_OTHER = /\b(tokeni[sz]\w*|segmentation|scripts?|encodings?|unicode|locali[sz]ation|multilingual|dataset|nlp|algorithm|wall|i18n|rtl|customers?|clients?|users?|team|colleagues?|office|entity|product|available in|translated|translation|supported by|encourag\w*|interest in|learning|love|may find|events|partner|market)\b/i;
 // A nationality word about a company/market, or "native" about apps, is not a language demand.
 const LANG_MASK = new RegExp(`\\b${L}((\\s*(,|and|&)\\s*)${L})*\\s+(HQ|headquarters|parent|company|conglomerate|owners?|founders?|clients?|customers?|markets?|airlines?|airways|bank|tech|team|office|subsidiar\\w*|multinational|MNC|firm|group|brand|government|investors?|partners?|cuisine|holidays?)\\b|\\bnative\\s+(android|ios|mobile|apps?|cloud|code|desktop|integrations?|support|features?|modules?|sdks?|platforms?)\\b`, 'gi');
-export function languageRule(text, title = '', lang = null) {
-  if (lang && lang !== 'english') return { drop: true, why: `description written in ${lang}`, evidence: clean(text).slice(0, 160) };
+const LANG_ALIAS = { deutsch: 'german', deutschkenntnisse: 'german', goethe: 'german', testdaf: 'german', français: 'french', francais: 'french', delf: 'french', dalf: 'french', español: 'spanish', espanol: 'spanish', dele: 'spanish', italiano: 'italian', nederlands: 'dutch', flemish: 'dutch', português: 'portuguese', portugues: 'portuguese', jlpt: 'japanese', hsk: 'chinese', mandarin: 'chinese', cantonese: 'chinese', topik: 'korean', filipino: 'tagalog', farsi: 'persian', bahasa: 'indonesian', malay: 'indonesian' };
+const langKey = (l) => { const k = String(l).toLowerCase().match(/[\p{L}]+/u)?.[0] || ''; return LANG_ALIAS[k] || k; };
+const LANG_NAMED = new RegExp(`(?<![\\p{L}])(${LANGS}|deutschkenntnisse|JLPT|HSK|TOPIK|DELF|DALF|Goethe|TestDaF|DELE)(?![\\p{L}])`, 'giu');
+export function languageRule(text, title = '', lang = null, person = null) {
+  const known = new Set((person?.languages || []).map(langKey));
+  // A sentence naming a language they speak keeps the job, whatever else it names ("German or French").
+  const speaks = (s) => [...String(s).matchAll(LANG_NAMED)].some((m) => known.has(langKey(m[0])));
+  if (lang && lang !== 'english' && !known.has(langKey(lang))) return { drop: true, why: `description written in ${lang}`, evidence: clean(text).slice(0, 160) };
   const inTitle = title.replace(LANG_MASK, ' ').match(new RegExp(`\\b${L}\\b[^,|()]{0,20}\\b(speak(er|ing)?|native|fluent)\\b|\\b(speak(er|ing)?|native|fluent)\\b[^,|()]{0,20}\\b${L}\\b|\\bAI Trainers? Network\\s*-\\s*${L}\\b`, 'i'));
-  if (inTitle) return { drop: true, why: 'language in title', evidence: title };
+  if (inTitle && !speaks(title)) return { drop: true, why: 'language in title', evidence: title };
   for (const s0 of units(clean(text))) {
     if (SOFT.test(s0)) continue;
     const s = s0.replace(LANG_MASK, ' ');
@@ -183,6 +195,7 @@ export function languageRule(text, title = '', lang = null) {
     const name = m[0].match(new RegExp(L, 'i'));
     if (name && !/^[A-ZÀ-Ý]/.test(name[0]) && !/^(français|deutsch|español|italiano|nederlands|português)/i.test(name[0])) continue;
     if (NEGATED.test(s.slice(Math.max(0, m.index - 20), m.index + m[0].length + 25))) continue;
+    if (speaks(s)) continue;
     return { drop: true, why: 'needs another language', evidence: s.slice(0, 300) };
   }
   return { drop: false, why: 'English' };
@@ -199,11 +212,16 @@ const IMMEDIATE = [
 ];
 const JOIN_FLEX = /\b(20\d\d|45 days|60 days|90 days|take-home|onboarding|slack|standup|shipping|first pr|flexib\w*|negotia\w*|freshers?|campus|graduat\w*|batch|students?|interns?\w*|college|hold the offer|deferred|defer|contract (role|position)|for the contract|experienced (hires|candidates)|not looking|no need|wait|office flexible|for the \w+ (office|location)|preference|any joining date)\b/i;
 const JOIN_FLEX_TEXT = /\b(freshers?|campus|graduating|batch (of )?20\d\d|20\d\d (batch|graduates?|pass[- ]?outs?)|final[- ]year)\b/i;
-export function joinerRule(text) {
+export function joinerRule(text, person = null) {
+  if (person && person.joinNow == null && person.noticeDays == null) return { drop: false, why: 'their joining date is not in the profile' };
+  if (person?.joinNow) return { drop: false, why: 'can join immediately' };
+  // "notice period of 30 days or less" is fine for someone with a 30-day notice.
+  const canMeet = (s) => person?.noticeDays != null && [...s.matchAll(/(\d+)\s*(days?|weeks?|months?)\b/gi)].some((m) => Number(m[1]) * (/^w/i.test(m[2]) ? 7 : /^m/i.test(m[2]) ? 30 : 1) >= person.noticeDays);
   const t = clean(text);
   if (JOIN_FLEX_TEXT.test(t)) return { drop: false, why: 'posting also addresses freshers / students' };
   for (const s of units(t)) {
     if (SOFT.test(s) || JOIN_FLEX.test(s)) continue;
+    if (canMeet(s)) continue;
     if (IMMEDIATE.some((re) => re.test(s))) return { drop: true, why: 'joins immediately / within 30 days', evidence: s.slice(0, 300) };
   }
   return { drop: false, why: 'nothing stated' };
@@ -259,7 +277,8 @@ const RELOCATE_OK = /\b(relocat\w+|visa support|visa sponsorship|work permit)\b[
 const NOT_OFFICE = new RegExp(`\\b(remote|hybrid|on-?site|full|part|time|contract\\w*|permanent|equity|salary|benefits|competitive|only|hours|days|anywhere)\\b|^(${PLACES})$`, 'i');
 const namesOffice = (location) => String(location).replace(/\([^)]*\)/g, ' ').split(/[·;|,/]|\s(?:or|and)\s/).map((s) => s.trim())
   .some((s) => /^\p{Lu}[\p{L}.'’ -]{2,}$/u.test(s) && !NOT_OFFICE.test(s));
-export function remoteRestrictedRule(text, location = '', workplace = '') {
+export function remoteRestrictedRule(text, location = '', workplace = '', person = null) {
+  if (worksAbroad(person)) return { drop: false, why: 'can work from another country' };
   const remote = workplace === 'remote' || /\bremote\b/i.test(location);
   if (!remote) return { drop: false, why: 'not a remote job' };
   if (INDIA_LOC.test(location) || /\bIN\b|\bIND\b/.test(location)) return { drop: false, why: 'remote from India' };
@@ -278,11 +297,12 @@ export function remoteRestrictedRule(text, location = '', workplace = '') {
   return { drop: false, why: 'nothing stated' };
 }
 
+// (job, person): person is personFacts(profile.yml), or null for the defaults above.
 export const RULES = {
-  experience: (j) => experienceRule(j.text, j.title || ''),
-  sponsorship: (j) => sponsorshipRule(j.text, j.region, j.location || '', j.workplace || ''),
-  language: (j) => languageRule(j.text, j.title || '', j.lang || null),
-  joiner: (j) => joinerRule(j.text),
+  experience: (j, p) => experienceRule(j.text, j.title || '', p ? { ...CANDIDATE, years: p.years } : CANDIDATE),
+  sponsorship: (j, p) => sponsorshipRule(j.text, j.region, j.location || '', j.workplace || '', p),
+  language: (j, p) => languageRule(j.text, j.title || '', j.lang || null, p),
+  joiner: (j, p) => joinerRule(j.text, p),
   part_time: (j) => partTimeRule(j.text, j.title || ''),
-  remote_only_abroad: (j) => remoteRestrictedRule(j.text, j.location || '', j.workplace || ''),
+  remote_only_abroad: (j, p) => remoteRestrictedRule(j.text, j.location || '', j.workplace || '', p),
 };
