@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Autofill test form</title>
+<style>
+  body { font: 14px system-ui; max-width: 900px; margin: 20px auto; }
+  .f { margin: 8px 0; } label { margin-right: 6px; }
+  .pass { background: #e6f4ea; } .fail { background: #fce8e6; }
+  #result { position: sticky; top: 0; background: #fff; padding: 8px; border: 1px solid #ccc; font-weight: 600; }
+  h3 { margin-top: 24px; }
+</style>
+</head>
+<body>
+<div id="result">Running…</div>
+<!-- data-expect: what the field should hold after filling. "" = must stay empty. -->
+<form id="form" onsubmit="return false">
+
+<h3>Names (label variants)</h3>
+<div class="f"><label for="a1">Name</label><input id="a1" data-expect="Rohan Sample"></div>
+<div class="f"><label for="a2">Full Name *</label><input id="a2" data-expect="Rohan Sample" required></div>
+<div class="f"><label>Your name <input name="yn" data-expect="Rohan Sample"></label></div>
+<div class="f"><input placeholder="Candidate Name" data-expect="Rohan Sample"></div>
+<div class="f"><label for="a5">First Name</label><input id="a5" data-expect="Rohan"></div>
+<div class="f"><label for="a6">Last name</label><input id="a6" data-expect="Sample"></div>
+<div class="f"><input name="firstName" data-expect="Rohan"></div>
+<div class="f"><input name="last_name" data-expect="Sample"></div>
+<div class="f"><label for="a9">Surname</label><input id="a9" data-expect="Sample"></div>
+<div class="f"><input aria-label="Given name" data-expect="Rohan"></div>
+<div class="f"><label for="a11">Family name</label><input id="a11" data-expect="Sample"></div>
+<div class="f"><input autocomplete="given-name" name="xyz1" data-expect="Rohan"></div>
+<div class="f"><label for="a13">Legal Name (as per documents)</label><input id="a13" data-expect="Rohan Sample"></div>
+
+<h3>Contact</h3>
+<div class="f"><label for="b1">Email</label><input id="b1" data-expect="rohan.sample@example.com"></div>
+<div class="f"><label for="b2">E-mail Address</label><input id="b2" data-expect="rohan.sample@example.com"></div>
+<div class="f"><input type="email" name="contact" data-expect="rohan.sample@example.com"></div>
+<div class="f"><label for="b4">Email ID</label><input id="b4" data-expect="rohan.sample@example.com"></div>
+<div class="f"><label for="b5">Confirm Email</label><input id="b5" data-expect="rohan.sample@example.com"></div>
+<div class="f"><label for="b6">Phone</label><input id="b6" data-expect="5550100123"></div>
+<div class="f"><label for="b7">Phone Number</label><input id="b7" data-expect="5550100123"></div>
+<div class="f"><label for="b8">Mobile</label><input id="b8" maxlength="10" data-expect="5550100123"></div>
+<div class="f"><label for="b9">Mobile No.</label><input id="b9" data-expect="5550100123"></div>
+<div class="f"><label for="b10">Contact Number</label><input id="b10" data-expect="5550100123"></div>
+<div class="f"><input type="tel" name="t" data-expect="5550100123"></div>
+<div class="f"><input placeholder="WhatsApp number" data-expect="5550100123"></div>
+<div class="f"><label for="b13">Phone (with country code)</label><input id="b13" data-expect="+915550100123"></div>
+<div class="f"><label for="b14">Cell phone</label><input id="b14" data-expect="5550100123"></div>
+<div class="f"><label for="b15">Country Code</label>
+  <select id="b15" data-expect="+91"><option value="">Select</option><option value="+1">United States (+1)</option><option value="+91">India (+91)</option><option value="+44">UK (+44)</option></select></div>
+
+<h3>Location</h3>
+<div class="f"><label for="c1">City</label><input id="c1" data-expect="Bengaluru"></div>
+<div class="f"><label for="c2">Current Location</label><input id="c2" data-expect="Bengaluru"></div>
+<div class="f"><label for="c3">Where are you based?</label><input id="c3" data-expect="Bengaluru"></div>
+<div class="f"><label for="c4">State</label><input id="c4" data-expect="Karnataka"></div>
+<div class="f"><label for="c5">Country</label>
+  <select id="c5" data-expect="IN"><option value="">-- Select --</option><option value="US">United States</option><option value="IN">India</option></select></div>
+<div class="f"><label for="c6">Preferred job location</label><input id="c6" data-expect=""></div>
+
+<h3>Links</h3>
+<div class="f"><label for="d1">LinkedIn Profile</label><input id="d1" data-expect="https://www.linkedin.com/in/example-profile"></div>
+<div class="f"><input name="urls[LinkedIn]" data-expect="https://www.linkedin.com/in/example-profile"></div>
+<div class="f"><label for="d3">LinkedIn URL</label><input id="d3" data-expect="https://www.linkedin.com/in/example-profile"></div>
+
+<h3>Work</h3>
+<div class="f"><label for="e1">Current Company</label><input id="e1" data-expect="Example Software Pvt. Ltd."></div>
+<div class="f"><label for="e2">Current Employer</label><input id="e2" data-expect="Example Software Pvt. Ltd."></div>
+<div class="f"><label for="e3">Company Name</label><input id="e3" data-expect="Example Software Pvt. Ltd."></div>
+<div class="f"><label for="e4">Current Designation</label><input id="e4" data-expect="Lead Engineer & Architect"></div>
+<div class="f"><label for="e5">Current Job Title</label><input id="e5" data-expect="Lead Engineer & Architect"></div>
+<div class="f"><label for="e6">Total Experience</label><input id="e6" data-expect="11.6"></div>
+<div class="f"><label for="e7">Years of Experience</label><input id="e7" type="number" step="any" data-expect="11.6"></div>
+<div class="f"><label for="e8">Experience (Years)</label>
+  <select id="e8" data-expect="11"><option>Select</option><option value="0">0</option><option value="5">5</option><option value="11">11</option><option value="12">12</option></select></div>
+<div class="f"><label for="e9">Experience (Months)</label>
+  <select id="e9" data-expect="6"><option>Select</option><option value="0">0</option><option value="6">6</option><option value="11">11</option></select></div>
+<div class="f"><label for="e10">How many years of experience do you have?</label>
+  <select id="e10" data-expect="c"><option value="">Select</option><option value="a">0-2 years</option><option value="b">3-5 years</option><option value="c">10-15 years</option><option value="d">15+ years</option></select></div>
+<div class="f"><label for="e11">Notice Period</label><input id="e11" data-expect="30 days"></div>
+<div class="f"><label for="e12">Notice period (in days)</label><input id="e12" type="number" data-expect="30"></div>
+<div class="f"><label for="e13">What is your notice period?</label>
+  <select id="e13" data-expect="m1"><option value="">Select</option><option value="imm">Immediate</option><option value="15">15 days</option><option value="m1">1 Month</option><option value="m2">2 Months</option></select></div>
+<div class="f"><label for="e14">How soon can you join?</label><input id="e14" data-expect="30 days"></div>
+
+<h3>Salary</h3>
+<div class="f"><label for="f1">Current CTC</label><input id="f1" data-expect="15.5 LPA"></div>
+<div class="f"><label for="f2">Current CTC (in Lakhs)</label><input id="f2" type="number" step="any" data-expect="15.5"></div>
+<div class="f"><label for="f3">Expected CTC</label><input id="f3" data-expect="20 LPA"></div>
+<div class="f"><label for="f4">Expected Salary (INR per annum)</label><input id="f4" type="number" data-expect="2000000"></div>
+<div class="f"><label for="f5">Salary expectations</label><input id="f5" data-expect="20 LPA"></div>
+<div class="f"><label for="f6">Current Salary</label><input id="f6" data-expect="15.5 LPA"></div>
+
+<h3>Education</h3>
+<div class="f"><label for="g1">College / University</label><input id="g1" data-expect="Example College of Engineering"></div>
+<div class="f"><label for="g2">Year of passing</label><input id="g2" data-expect="2014"></div>
+<div class="f"><label for="g3">Highest Qualification</label><input id="g3" data-expect="B.E."></div>
+<div class="f"><label for="g4">Specialization</label><input id="g4" data-expect="Computer Science"></div>
+
+<h3>Yes / No questions</h3>
+<fieldset><legend>Will you now or in the future require visa sponsorship?</legend>
+  <label><input type="radio" name="sp" value="yes" data-expect-radio="0">Yes</label>
+  <label><input type="radio" name="sp" value="no" data-expect-radio="1">No</label></fieldset>
+<fieldset><legend>Are you willing to relocate?</legend>
+  <label><input type="radio" name="rl" value="Y" data-expect-radio="0">Yes</label>
+  <label><input type="radio" name="rl" value="N" data-expect-radio="1">No</label></fieldset>
+<div class="f"><label for="h3">Are you legally authorized to work in India?</label>
+  <select id="h3" data-expect="Yes"><option value="">Select…</option><option>Yes</option><option>No</option></select></div>
+<div class="f"><label for="h4">Can you join immediately?</label><input id="h4" data-expect="No, my notice period is 30 days"></div>
+
+<h3>Lever / Workday style markup</h3>
+<div class="application-question"><div class="application-label">Full name<span>✱</span></div><div class="application-field"><input type="text" name="name" data-expect="Rohan Sample"></div></div>
+<div class="application-question"><div class="application-label">Current company</div><div class="application-field"><input type="text" name="org" data-expect="Example Software Pvt. Ltd."></div></div>
+<div><input data-automation-id="legalNameSection_firstName" data-expect="Rohan"></div>
+<div><input data-automation-id="legalNameSection_lastName" data-expect="Sample"></div>
+<div><input data-automation-id="phone-number" data-expect="5550100123"></div>
+
+<h3>Must stay empty (traps)</h3>
+<div class="f"><label for="z1">Reference Name</label><input id="z1" data-expect=""></div>
+<div class="f"><label for="z2">Emergency contact phone</label><input id="z2" data-expect=""></div>
+<div class="f"><label for="z3">Referrer's email</label><input id="z3" data-expect=""></div>
+<div class="f"><label for="z4">Username</label><input id="z4" data-expect=""></div>
+<div class="f"><label for="z5">Why do you want to join us?</label><input id="z5" data-expect=""></div>
+<div class="f"><label for="z6">Name of the position you are applying for</label><input id="z6" data-expect=""></div>
+<div class="f"><label for="z7">Pre-filled (must not be overwritten)</label><input id="z7" value="keep me" data-expect="keep me"></div>
+
+<h3>Text areas &amp; resume</h3>
+<div class="f"><label for="t1">Cover Letter</label><br><textarea id="t1" data-expect-nonempty="1"></textarea></div>
+<div class="f"><label for="u1">Resume/CV</label><input type="file" id="u1" data-expect-file="1"></div>
+<div class="f"><label for="u2">Profile photo</label><input type="file" id="u2" data-expect-file="0"></div>
+
+<h3>Round 2: more real-world variants</h3>
+<div class="field"><label for="v1">Name<span class="asterisk">*</span></label><input id="v1" type="text" data-expect="Rohan Sample"></div>
+<div class="f"><label for="v2">Applicant Name</label><input id="v2" data-expect="Rohan Sample"></div>
+<div class="f"><label for="v3">Mobile Number*</label><input id="v3" data-expect="5550100123"></div>
+<div class="f"><label for="v4">Contact No.</label><input id="v4" data-expect="5550100123"></div>
+<div class="f"><label for="v5">Phone no</label><input id="v5" data-expect="5550100123"></div>
+<div class="f"><label for="v6">Telephone</label><input id="v6" data-expect="5550100123"></div>
+<div class="f"><label for="v7">Your email</label><input id="v7" data-expect="rohan.sample@example.com"></div>
+<div class="f"><label for="v8">Mail ID</label><input id="v8" data-expect="rohan.sample@example.com"></div>
+<div class="f"><label for="v9">Current Annual CTC (₹)</label><input id="v9" type="number" data-expect="1550000"></div>
+<div class="f"><label for="v10">Expected CTC (LPA)</label><input id="v10" type="number" step="any" data-expect="20"></div>
+<div class="f"><label for="v11">Expected CTC (in Lakhs per annum)</label><input id="v11" data-expect="20"></div>
+<div class="f"><label for="v12">Present Employer</label><input id="v12" data-expect="Example Software Pvt. Ltd."></div>
+<div class="f"><label for="v13">Current Role</label><input id="v13" data-expect="Lead Engineer & Architect"></div>
+<div class="f"><label for="v14">Location</label><input id="v14" data-expect="Bengaluru"></div>
+<div class="f"><label for="v15">Current City</label><input id="v15" data-expect="Bengaluru"></div>
+<div class="f"><label for="v16">Experience</label><input id="v16" data-expect="11.6"></div>
+<div class="f"><label for="v17">Relevant Experience (years)</label><input id="v17" data-expect="11.6"></div>
+<div class="f"><label for="v18">Notice Period</label>
+  <select id="v18" data-expect="30 Days"><option value="">Select</option><option>15 Days or less</option><option>30 Days</option><option>60 Days</option><option>90 Days</option></select></div>
+<div class="f"><label for="v19">Notice period (months)</label><input id="v19" data-expect="1"></div>
+<div class="f"><label for="v20">Do you require sponsorship?</label>
+  <select id="v20" data-expect="no"><option value="">Select</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+<div class="f"><label for="v21">Linkedin</label><input id="v21" type="url" data-expect="https://www.linkedin.com/in/example-profile"></div>
+<div class="f"><label for="v22">Website</label><input id="v22" data-expect=""></div>
+<div class="f"><label for="v23">Attach your resume</label><input type="file" id="v23" data-expect-file="1"></div>
+<div class="f"><label for="v24">Cover letter (optional)</label><input type="file" id="v24" data-expect-file="0"></div>
+
+<h3>Round 2 traps</h3>
+<div class="f"><label for="w1">Date of Birth</label><input id="w1" data-expect="05/03/1990"></div>
+<div class="f"><label for="w2">Gender</label><select id="w2" data-expect="Male"><option value="">Select</option><option>Female</option><option>Male</option></select></div>
+<div class="f"><label for="x1">DOB</label><input type="date" id="x1" data-expect="1990-03-05"></div>
+<div class="f"><label for="x2">Birth date (MM/DD/YYYY)</label><input id="x2" data-expect="03/05/1990"></div>
+<fieldset><legend>Gender</legend><label><input type="radio" name="gd" value="F" data-expect-radio="0">Female</label><label><input type="radio" name="gd" value="M" data-expect-radio="1">Male</label></fieldset>
+<div class="f"><label for="x3">Tell me briefly about yourself</label><input id="x3" data-expect-nonempty="1"></div>
+<div class="f"><label for="x4">Why are you looking for a change?</label><textarea id="x4" data-expect="Looking for a role with more responsibility."></textarea></div>
+<div class="f"><label for="x5">Reason for job change</label><input id="x5" data-expect="Looking for a role with more responsibility."></div>
+<fieldset><legend>Are you comfortable working in rotational shifts?</legend><label><input type="radio" name="sh" value="y" data-expect-radio="0">Yes</label><label><input type="radio" name="sh" value="n" data-expect-radio="1">No</label></fieldset>
+<div class="f"><label for="x6">Willing to travel?</label><select id="x6" data-expect="No"><option value="">Select</option><option>Yes</option><option>No</option></select></div>
+<div class="f"><label for="w3">Father's Name</label><input id="w3" data-expect=""></div>
+<div class="f"><label for="w4">Previous Company</label><input id="w4" data-expect="Sample Commerce Pvt. Ltd."></div>
+<div class="f"><label for="w5">Company you are applying to</label><input id="w5" data-expect=""></div>
+<div class="f"><label for="w6">Hiring Manager Name</label><input id="w6" data-expect=""></div>
+<div class="f"><label for="w7">Password</label><input id="w7" type="password" data-expect=""></div>
+<div class="f"><label for="w8">Search jobs</label><input id="w8" type="search" data-expect=""></div>
+
+<h3>Shadow DOM</h3>
+<div id="shadowHost"></div>
+
+<h3>Strict validation (only real typing counts)</h3>
+<div class="strict"><label for="sv1">Full name *</label><input id="sv1" required></div>
+<div class="strict"><label for="sv2">Email *</label><input id="sv2" type="email" required></div>
+<div class="strict"><label for="sv3">Mobile number *</label><input id="sv3" type="tel" required></div>
+<div class="strict"><label for="sv4">Expected CTC (LPA) *</label><input id="sv4" type="number" step="any" required></div>
+<div class="strict"><label for="sv5">Tell us about yourself *</label><textarea id="sv5" required></textarea></div>
+<div class="strict"><label id="sv6l">Current company *</label><div id="sv6" contenteditable="true" aria-labelledby="sv6l" style="border:1px solid #999;min-height:20px"></div></div>
+
+<h3>React-style controlled input</h3>
+<div class="f"><label for="r1">Phone number</label><input id="r1" data-expect="5550100123"></div>
+</form>
+
+<script>
+  // Simulate React's value tracker: React ignores a plain el.value = x; only the native setter + input event works.
+  const r1 = document.getElementById('r1');
+  let reactState = '';
+  r1.addEventListener('input', (e) => { reactState = e.target.value; });
+  window.__reactState = () => reactState;
+  // Strict validator: a field counts only after a trusted input event, a key event, and a blur, in that order.
+  document.querySelectorAll('.strict input, .strict textarea, .strict [contenteditable]').forEach((el) => {
+    const st = { key: false, trusted: false };
+    el.addEventListener('keydown', () => (st.key = true));
+    el.addEventListener('input', (e) => { if (e.isTrusted) st.trusted = true; });
+    el.addEventListener('blur', () => {
+      const v = el.value ?? el.textContent;
+      el.dataset.valid = st.key && st.trusted && v.trim() ? '1' : '0';
+    });
+  });
+  const sh = document.getElementById('shadowHost').attachShadow({ mode: 'open' });
+  sh.innerHTML = '<label for="s1">Email address</label><input id="s1"><label for="s2">Phone number</label><input id="s2">';
+</script>
+<script src="../filler.js"></script>
+<script type="module">
+  import { SAMPLE_PROFILE, SAMPLE_ANSWERS, SAMPLE_JOBS, SAMPLE_EDUCATION } from './sample-data.js';
+  const report = window.__jobAutofill({ profile: SAMPLE_PROFILE, answers: SAMPLE_ANSWERS, jobs: SAMPLE_JOBS, education: SAMPLE_EDUCATION, overwrite: false,
+    resume: { name: 'resume.pdf', type: 'application/pdf', base64: btoa('%PDF-1.4 test') } });
+  const fails = [];
+  let pass = 0;
+  const lab = (el) => (el.labels?.[0]?.innerText || el.placeholder || el.name || el.id || el.getAttribute('aria-label') || el.dataset.automationId || '').trim();
+  document.querySelectorAll('[data-expect]').forEach((el) => {
+    const got = el.value;
+    const ok = got === el.dataset.expect;
+    (el.closest('.f, .application-question, div') || el).classList.add(ok ? 'pass' : 'fail');
+    ok ? pass++ : fails.push(`${lab(el)}: expected "${el.dataset.expect}" got "${got}"`);
+  });
+  document.querySelectorAll('[data-expect-radio]').forEach((el) => {
+    const ok = el.checked === (el.dataset.expectRadio === '1');
+    ok ? pass++ : fails.push(`radio ${el.name}=${el.value}: checked=${el.checked}`);
+  });
+  document.querySelectorAll('[data-expect-nonempty]').forEach((el) => { el.value ? pass++ : fails.push(`${lab(el)} empty`); });
+  document.querySelectorAll('[data-expect-file]').forEach((el) => {
+    const ok = (el.files.length > 0) === (el.dataset.expectFile === '1');
+    ok ? pass++ : fails.push(`file ${lab(el)}: files=${el.files.length}`);
+  });
+  const shr = document.getElementById('shadowHost').shadowRoot;
+  shr.getElementById('s1').value === 'rohan.sample@example.com' ? pass++ : fails.push('shadow email: ' + shr.getElementById('s1').value);
+  shr.getElementById('s2').value === '5550100123' ? pass++ : fails.push('shadow phone: ' + shr.getElementById('s2').value);
+  document.querySelectorAll('.strict input, .strict textarea, .strict [contenteditable]').forEach((el) => {
+    el.dataset.valid === '1' ? pass++ : fails.push(`strict ${el.id}: valid=${el.dataset.valid} value="${el.value ?? el.textContent}"`);
+  });
+  if (window.__reactState() === '5550100123') pass++; else fails.push('React state not updated: ' + window.__reactState());
+  const total = pass + fails.length;
+  window.__testResult = { pass, total, fails, report };
+  document.getElementById('result').textContent = `${pass}/${total} passed` + (fails.length ? ' — FAILS: ' + fails.join(' | ') : '');
+</script>
+</body>
+</html>

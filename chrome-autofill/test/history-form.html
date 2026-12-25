@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Work & education test form</title>
+<style>
+  body { font: 14px system-ui; max-width: 900px; margin: 20px auto; }
+  .f { margin: 6px 0; } .block { border: 1px solid #ccc; padding: 8px; margin: 8px 0; }
+  .pass { background: #e6f4ea; } .fail { background: #fce8e6; }
+  #result { position: sticky; top: 0; background: #fff; padding: 8px; border: 1px solid #ccc; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="result">Running…</div>
+<form onsubmit="return false">
+
+<h2>Personal details</h2>
+<div class="f"><label for="p1">Full name</label><input id="p1" data-expect="Rohan Sample"></div>
+<div class="f"><label for="p2">Location</label><input id="p2" data-expect="Bengaluru"></div>
+<div class="f"><label for="p3">Current company</label><input id="p3" data-expect="Example Software Pvt. Ltd."></div>
+<div class="f"><label for="p4">Total experience (years)</label><input id="p4" data-expect="11.6"></div>
+
+<h2>Work Experience</h2>
+<!-- Workday style: three repeated blocks -->
+<div class="block">
+  <h4>Work Experience 1</h4>
+  <div class="f"><label for="j1t">Job Title</label><input id="j1t" data-expect="Lead Engineer & Architect"></div>
+  <div class="f"><label for="j1c">Company</label><input id="j1c" data-expect="Example Software Pvt. Ltd."></div>
+  <div class="f"><label for="j1l">Location</label><input id="j1l" data-expect="Chennai"></div>
+  <div class="f"><label><input type="checkbox" id="j1cur" data-expect-check="1"> I currently work here</label></div>
+  <div class="f"><label for="j1f">From</label><input type="month" id="j1f" data-expect="2020-06"></div>
+  <div class="f"><label for="j1to">To</label><input type="month" id="j1to" data-expect=""></div>
+  <div class="f"><label for="j1d">Role Description</label><textarea id="j1d" data-expect-start="- Lead a small"></textarea></div>
+</div>
+<div class="block">
+  <h4>Work Experience 2</h4>
+  <div class="f"><label for="j2t">Job Title</label><input id="j2t" data-expect="Senior Developer"></div>
+  <div class="f"><label for="j2c">Company</label><input id="j2c" data-expect="Sample Commerce Pvt. Ltd."></div>
+  <div class="f"><label for="j2l">Location</label><input id="j2l" data-expect=""></div>
+  <div class="f"><label><input type="checkbox" id="j2cur" data-expect-check="0"> I currently work here</label></div>
+  <div class="f"><label for="j2f">From</label><input type="month" id="j2f" data-expect="2017-03"></div>
+  <div class="f"><label for="j2to">To</label><input type="month" id="j2to" data-expect="2020-05"></div>
+  <div class="f"><label for="j2d">Role Description</label><textarea id="j2d" data-expect-start="- Built an online"></textarea></div>
+</div>
+<div class="block">
+  <h4>Work Experience 3</h4>
+  <div class="f"><label for="j3t">Job Title</label><input id="j3t" data-expect="Developer"></div>
+  <div class="f"><label for="j3c">Company</label><input id="j3c" data-expect="Demo Apps Pvt. Ltd."></div>
+  <div class="f"><label for="j3f">Start date (MM/YYYY)</label><input id="j3f" data-expect="11/2014"></div>
+  <div class="f"><label for="j3to">End date (MM/YYYY)</label><input id="j3to" data-expect="02/2017"></div>
+</div>
+<div class="block">
+  <h4>Work Experience 4 (no 4th job: stays empty)</h4>
+  <div class="f"><label for="j4c">Company</label><input id="j4c" data-expect=""></div>
+</div>
+
+<h2>Employment history</h2>
+<!-- Greenhouse style: month / year dropdowns, flat list -->
+<div class="f"><label for="g1c">Employer</label><input id="g1c" data-expect="Example Software Pvt. Ltd."></div>
+<div class="f"><label for="g1d">Designation</label><input id="g1d" data-expect="Lead Engineer & Architect"></div>
+<div class="f"><label for="g1sm">Start month</label><select id="g1sm" data-expect="6"><option value="">Month</option><option value="1">January</option><option value="5">May</option><option value="6">June</option></select></div>
+<div class="f"><label for="g1sy">Start year</label><select id="g1sy" data-expect="2020"><option value="">Year</option><option>2014</option><option>2017</option><option>2020</option></select></div>
+<div class="f"><label for="g2c">Employer</label><input id="g2c" data-expect="Sample Commerce Pvt. Ltd."></div>
+<div class="f"><label for="g2d">Designation</label><input id="g2d" data-expect="Senior Developer"></div>
+<div class="f"><label for="g2sm">Start month</label><select id="g2sm" data-expect="03"><option value="">Month</option><option value="01">01</option><option value="03">03</option><option value="08">08</option></select></div>
+<div class="f"><label for="g2em">End month</label><select id="g2em" data-expect="May"><option value="">Month</option><option>Jan</option><option>May</option><option>Aug</option></select></div>
+<div class="f"><label for="g2ey">End year</label><select id="g2ey" data-expect="2020"><option value="">Year</option><option>2017</option><option>2020</option></select></div>
+
+<h2>Education</h2>
+<div class="block">
+  <div class="f"><label for="e1s">School / University</label><input id="e1s" data-expect="Example College of Engineering"></div>
+  <div class="f"><label for="e1d">Degree</label><select id="e1d" data-expect="be"><option value="">Select</option><option value="ba">B.A.</option><option value="be">B.E.</option><option value="me">M.E.</option></select></div>
+  <div class="f"><label for="e1f">Field of study</label><input id="e1f" data-expect="Computer Science"></div>
+  <div class="f"><label for="e1from">From (year)</label><input id="e1from" data-expect="2011"></div>
+  <div class="f"><label for="e1to">To (year)</label><input id="e1to" data-expect="2014"></div>
+  <div class="f"><label for="e1g">Percentage</label><input id="e1g" data-expect="71"></div>
+</div>
+<div class="block">
+  <div class="f"><label for="e2s">School / University</label><input id="e2s" data-expect="Example Polytechnic"></div>
+  <div class="f"><label for="e2d">Degree</label><input id="e2d" data-expect="Diploma"></div>
+  <div class="f"><label for="e2g">Percentage</label><input id="e2g" data-expect="74"></div>
+</div>
+
+<h2>Academic details</h2>
+<!-- Indian style: explicit levels -->
+<div class="f"><label for="a1">10th Percentage</label><input id="a1" data-expect="82"></div>
+<div class="f"><label for="a2">SSC Board</label><input id="a2" data-expect="Example State Board"></div>
+<div class="f"><label for="a3">10th Passing Year</label><input id="a3" data-expect="2008"></div>
+<div class="f"><label for="a4">12th / HSC Percentage</label><input id="a4" data-expect=""></div>
+<div class="f"><label for="a5">Diploma Percentage</label><input id="a5" data-expect="74"></div>
+<div class="f"><label for="a6">Graduation Percentage</label><input id="a6" type="number" step="any" data-expect="71"></div>
+<div class="f"><label for="a7">Graduation University</label><input id="a7" data-expect="Example University"></div>
+<div class="f"><label for="a8">Year of Graduation</label><input id="a8" data-expect="2014"></div>
+<div class="f"><label for="a9">Post Graduation Percentage</label><input id="a9" data-expect=""></div>
+<div class="f"><label for="a10">Graduation CGPA</label><input id="a10" data-expect=""></div>
+<div class="f"><label for="a11">Graduation Specialization</label><input id="a11" data-expect="Computer Science"></div>
+<div class="f"><label for="a12">Graduation College Name</label><input id="a12" data-expect="Example College of Engineering"></div>
+
+<h2>Other</h2>
+<div class="f"><label for="o1">Current City</label><input id="o1" data-expect="Bengaluru"></div>
+<div class="f"><label for="o2">Notice period (days)</label><input id="o2" data-expect="30"></div>
+<div class="f"><label for="o3">Board name</label><input id="o3" data-expect=""></div>
+</form>
+
+<script src="../filler.js"></script>
+<script type="module">
+  import { SAMPLE_PROFILE, SAMPLE_ANSWERS, SAMPLE_JOBS, SAMPLE_EDUCATION } from './sample-data.js';
+  const report = window.__jobAutofill({ profile: SAMPLE_PROFILE, answers: SAMPLE_ANSWERS, jobs: SAMPLE_JOBS, education: SAMPLE_EDUCATION, overwrite: false, resume: null });
+  const fails = []; let pass = 0;
+  const lab = (el) => (el.labels?.[0]?.innerText || el.id).trim() + ` (#${el.id})`;
+  const mark = (el, ok, msg) => { el.closest('.f').classList.add(ok ? 'pass' : 'fail'); ok ? pass++ : fails.push(msg); };
+  document.querySelectorAll('[data-expect]').forEach((el) => mark(el, el.value === el.dataset.expect, `${lab(el)}: expected "${el.dataset.expect}" got "${el.value}"`));
+  document.querySelectorAll('[data-expect-start]').forEach((el) => mark(el, el.value.startsWith(el.dataset.expectStart), `${lab(el)}: got "${el.value.slice(0, 40)}"`));
+  document.querySelectorAll('[data-expect-check]').forEach((el) => mark(el, el.checked === (el.dataset.expectCheck === '1'), `${lab(el)}: checked=${el.checked}`));
+  window.__testResult = { pass, total: pass + fails.length, fails, report };
+  document.getElementById('result').textContent = `${pass}/${pass + fails.length} passed` + (fails.length ? ' — FAILS: ' + fails.join(' | ') : '');
+</script>
+</body>
+</html>

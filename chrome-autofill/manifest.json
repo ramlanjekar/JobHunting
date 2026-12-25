@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Job Autofill",
+  "version": "1.0.0",
+  "description": "Fills job application forms with your saved details and resume. Never submits.",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "action": { "default_popup": "popup.html", "default_title": "Job Autofill" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "commands": {
+    "fill-page": {
+      "suggested_key": { "default": "Alt+Shift+F" },
+      "description": "Fill the job form on this page"
+    }
+  }
+}

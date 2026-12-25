@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { font: 13px system-ui, sans-serif; width: 380px; margin: 0; color: #1d1d1f; }
+  header { padding: 12px; border-bottom: 1px solid #e5e5e5; }
+  #fill { width: 100%; padding: 10px; font-size: 15px; font-weight: 600; border: 0; border-radius: 8px; background: #1a73e8; color: #fff; cursor: pointer; }
+  #fill:disabled { opacity: .6; }
+  #status { margin-top: 8px; font-size: 12px; white-space: pre-wrap; max-height: 140px; overflow: auto; }
+  .ok { color: #188038; } .warn { color: #b06000; } .err { color: #d93025; }
+  details { border-bottom: 1px solid #e5e5e5; }
+  summary { padding: 10px 12px; cursor: pointer; font-weight: 600; }
+  .body { padding: 0 12px 12px; }
+  label.f { display: block; margin: 6px 0 2px; color: #555; font-size: 11px; }
+  input[type=text], textarea { width: 100%; box-sizing: border-box; padding: 5px 6px; border: 1px solid #ccc; border-radius: 4px; font: inherit; }
+  textarea { height: 48px; resize: vertical; }
+  .ans { display: grid; grid-template-columns: 1fr 1fr 22px; gap: 4px; margin-bottom: 4px; }
+  .ans button, .small { border: 1px solid #ccc; background: #f6f6f6; border-radius: 4px; cursor: pointer; }
+  .small { padding: 4px 8px; margin-top: 4px; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  #save { margin: 10px 12px; padding: 7px 14px; border: 0; border-radius: 6px; background: #188038; color: #fff; cursor: pointer; }
+  .hint { color: #777; font-size: 11px; }
+  .card { border: 1px solid #ddd; border-radius: 6px; padding: 6px 8px 8px; margin: 8px 0; background: #fafafa; }
+  .card .top { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+  .card .top button { border: 1px solid #ccc; background: #fff; border-radius: 4px; cursor: pointer; margin-left: 4px; }
+  .card select { width: 100%; padding: 4px; }
+</style>
+</head>
+<body>
+  <header>
+    <button id="fill">Fill this page</button>
+    <div class="row"><label><input type="checkbox" id="overwrite"> Overwrite fields that already have a value</label></div>
+    <div id="status" class="hint">Fills only. It never clicks Submit. Shortcut: Alt+Shift+F</div>
+  </header>
+
+  <details>
+    <summary>Profile details</summary>
+    <div class="body" id="profile"></div>
+  </details>
+
+  <details>
+    <summary>Work experience</summary>
+    <div class="body">
+      <div class="hint">Most recent first. Fills "Company 1, Company 2…" sections and "Current/Previous company" questions.</div>
+      <div id="jobs"></div>
+      <button class="small" id="addJob">+ Add job</button>
+    </div>
+  </details>
+
+  <details>
+    <summary>Education</summary>
+    <div class="body">
+      <div class="hint">Highest first. Level is used for questions like "10th percentage" or "Graduation year".</div>
+      <div id="education"></div>
+      <button class="small" id="addEdu">+ Add education</button>
+    </div>
+  </details>
+
+  <details>
+    <summary>Saved answers</summary>
+    <div class="body">
+      <div class="hint">Question words (comma separated) → answer. Used when a question isn't a standard field.</div>
+      <div id="answers" style="margin-top:6px"></div>
+      <button class="small" id="addAns">+ Add answer</button>
+    </div>
+  </details>
+
+  <details>
+    <summary>Resume</summary>
+    <div class="body">
+      <div>Current: <b id="resumeName">—</b></div>
+      <input type="file" id="resumeFile" accept=".pdf,.doc,.docx" style="margin-top:6px">
+      <div class="hint">Attached to resume/CV upload fields automatically.</div>
+    </div>
+  </details>
+
+  <button id="save">Save</button>
+  <span id="saved" class="ok"></span>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

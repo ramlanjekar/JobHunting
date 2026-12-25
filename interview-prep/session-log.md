@@ -1,0 +1,16 @@
+# Session log
+
+One entry per session, appended by the coach when you say "save". Old days are never edited.
+Scores are 1–5: Str = Structure, Cla = Clarity, Spe = Specifics, Con = Confidence, Cor = Correctness (Technical only).
+
+<!-- Format (the coach fills this):
+## Day N: YYYY-MM-DD: <mode(s)>
+- Questions: <ID> (<attempts> att, <first>→<best>), ...
+- Avg first→best: Str a→b · Cla a→b · Spe a→b · Con a→b [· Cor a→b]
+- Top weaknesses (ranked): 1) ... 2) ... 3) ...
+- Improved today: ...
+- Repeating from earlier days: ...
+- Good phrases used: "..."
+- Carry forward: <habits> + <question IDs to retry>
+- Coach note: ...
+-->

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice recorder</title>
+<style>
+:root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--line:#dcdcdc;--accent:#1b64be;--rec:#c62f30}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#a3a3a3;--line:#383838;--accent:#2370cd;--rec:#d23c3d}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:680px;margin:0 auto;padding:36px 20px 60px}
+h1{font-size:26px;line-height:1.25;margin:0 0 20px}
+h2{font-size:18px;margin:0 0 8px}
+fieldset{border:0;padding:0;margin:0 0 20px;display:flex;gap:8px;flex-wrap:wrap}
+legend{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+fieldset label{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:15px}
+fieldset label:has(:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+fieldset label:has(:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
+input[type=radio]{accent-color:var(--accent);margin:0 6px 0 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px;margin-bottom:16px}
+#passage{font-size:20px;line-height:1.7;margin:0}
+.hint{color:var(--ink2);font-size:15px;margin:0 0 10px}
+.controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:11px 20px;min-height:46px;cursor:pointer}
+button.main{background:var(--accent);border-color:var(--accent);color:#fff}
+button.stop{background:var(--rec);border-color:var(--rec);color:#fff}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#time{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+#meter{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:16px}
+#level{height:100%;width:100%;background:var(--accent);transform:scaleX(0);transform-origin:left}
+#controls{position:sticky;bottom:12px;box-shadow:0 4px 18px rgba(0,0,0,.12)}
+audio{width:100%;margin-bottom:14px}
+#status{margin:14px 0 0;min-height:1.6em}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 20px;margin:0 0 16px}
+dt{color:var(--ink2)}dd{margin:0;font-variant-numeric:tabular-nums}
+#transcript{overflow-wrap:anywhere;margin:0}
+</style>
+</head>
+<body>
+<main>
+<h1>Record your answer</h1>
+<fieldset id="modes"><legend>What to record</legend>
+<label><input type="radio" name="mode" value="test" checked>Reading test</label>
+<label><input type="radio" name="mode" value="practice">Practice answer</label>
+</fieldset>
+<div class="card" id="testCard"><p class="hint">Read this aloud at your normal speed. If you make a mistake, record again.</p><p id="passage">Loading the text…</p></div>
+<div class="card" id="practiceCard" hidden><p style="margin:0">Answer the question Claude asked you. Pause when you need to think.</p></div>
+<div class="card" id="controls">
+<div id="recordRow" class="controls"><button id="rec" class="main">Start recording</button><span id="time" hidden>0:00</span></div>
+<div id="meter" hidden><div id="level"></div></div>
+<div id="review" hidden><audio id="play" controls></audio><div class="controls"><button id="send" class="main">Send to Claude</button><button id="again">Record again</button></div></div>
+<p id="status" role="status"></p>
+</div>
+<div class="card" id="result" hidden><h2>What the computer heard</h2><dl id="nums"></dl><p id="transcript"></p></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const MAX=600;
+let recorder,chunks=[],blob,stream,ctx,raf,t0,unsent=false,tick;
+const mode=()=>document.querySelector("[name=mode]:checked").value;
+const say=t=>$("status").textContent=t;
+fetch("/passage").then(r=>r.json()).then(d=>$("passage").textContent=d.text).catch(()=>$("passage").textContent="The text didn't load. Refresh the page.");
+$("modes").onchange=()=>{$("testCard").hidden=mode()!=="test";$("practiceCard").hidden=mode()==="test"};
+const lock=on=>document.querySelectorAll("[name=mode]").forEach(i=>i.disabled=on);
+$("rec").onclick=()=>recorder&&recorder.state==="recording"?recorder.stop():start();
+async function start(){
+  $("result").hidden=true;say("");$("rec").disabled=true;
+  try{
+    // Browser clean-up is off so volume and pauses stay true to the real voice.
+    stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  }catch(e){
+    $("rec").disabled=false;
+    return say(e.name==="NotAllowedError"?"The microphone is blocked. Click the icon beside the address, allow the microphone, then try again.":"No microphone found. Connect one, then try again.");
+  }
+  chunks=[];recorder=new MediaRecorder(stream);
+  recorder.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  recorder.onstop=finish;recorder.start(1000);t0=Date.now();unsent=true;lock(true);
+  $("rec").disabled=false;$("rec").textContent="Stop";$("rec").className="stop";$("time").hidden=$("meter").hidden=false;$("time").textContent="0:00";
+  tick=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$("time").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");if(s>=MAX)recorder.stop()},250);
+  ctx=new AudioContext();const an=ctx.createAnalyser();an.fftSize=1024;ctx.createMediaStreamSource(stream).connect(an);const buf=new Float32Array(1024);
+  (function draw(){an.getFloatTimeDomainData(buf);let s=0;for(const x of buf)s+=x*x;const db=20*Math.log10(Math.sqrt(s/1024)+1e-6);$("level").style.transform=`scaleX(${Math.max(0,Math.min(1,(db+60)/55))})`;raf=requestAnimationFrame(draw)})();
+}
+function finish(){
+  clearInterval(tick);cancelAnimationFrame(raf);stream.getTracks().forEach(t=>t.stop());ctx.close();
+  blob=new Blob(chunks,{type:recorder.mimeType});
+  if($("play").src)URL.revokeObjectURL($("play").src);
+  $("play").src=URL.createObjectURL(blob);
+  $("rec").textContent="Start recording";$("rec").className="main";$("time").hidden=$("meter").hidden=$("recordRow").hidden=true;$("review").hidden=false;
+  say("Listen back if you like, then send it.");
+}
+function reset(){$("review").hidden=true;$("recordRow").hidden=false;$("play").pause();unsent=false;lock(false)}
+$("again").onclick=()=>{reset();start()};
+async function toWav(b){
+  const c=new AudioContext(),a=await c.decodeAudioData(await b.arrayBuffer());c.close();
+  const o=new OfflineAudioContext(1,Math.ceil(a.duration*16000),16000),s=o.createBufferSource();s.buffer=a;s.connect(o.destination);s.start();
+  const x=(await o.startRendering()).getChannelData(0),v=new DataView(new ArrayBuffer(44+x.length*2)),w=(p,t)=>[...t].forEach((ch,i)=>v.setUint8(p+i,ch.charCodeAt(0)));
+  w(0,"RIFF");v.setUint32(4,36+x.length*2,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,x.length*2,true);
+  for(let i=0;i<x.length;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,x[i]))*32767,true);
+  return v.buffer;
+}
+$("send").onclick=async()=>{
+  $("send").disabled=$("again").disabled=true;say("Sending and measuring. Keep this page open…");
+  try{
+    const r=await fetch("/send?mode="+mode(),{method:"POST",headers:{"Content-Type":"audio/wav"},body:await toWav(blob)}),d=await r.json();
+    if(!r.ok)throw new Error(d.error);
+    show(d);reset();say("Sent. Go back to Claude.");
+  }catch(e){say(e instanceof TypeError?"The recorder isn't running, so nothing was sent. Start it again, then press Send.":"That didn't work: "+e.message)}
+  $("send").disabled=$("again").disabled=false;
+};
+function show(d){
+  const v=d.volume_change_last_2s_db,rows=[["Pauses of half a second or more",d.pauses_over_half_second],["Words between pauses",d.words_between_pauses],["Volume at the end",v===null?"Not measured":v<=-3?"Dropped "+(-v)+" dB":"Held"],["Times you said “so”",d.filler_candidates.so||0],["Pace",d.pace_wpm+" words a minute"]];
+  if(d.word_check)rows.unshift(["Words different from the text",d.word_check.errors+" of "+d.word_check.expected_words]);
+  $("nums").replaceChildren(...rows.flatMap(([a,b])=>{const t=document.createElement("dt"),v=document.createElement("dd");t.textContent=a;v.textContent=b;return[t,v]}));
+  $("transcript").textContent=d.transcript;$("result").hidden=false;
+}
+addEventListener("beforeunload",e=>{if(unsent)e.preventDefault()});
+</script>
+</body>
+</html>

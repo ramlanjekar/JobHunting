@@ -34,3 +34,12 @@ output/
 .claude/skills/job-apply-workspace/
 
 brag-output/
+
+# Chrome extension: your own resume
+chrome-autofill/resume.pdf
+
+# Interview practice: voice recordings, the speech model, the Python environment, generated report
+interview-prep/voice-tool/recordings/
+interview-prep/voice-tool/models/
+interview-prep/voice-tool/venv/
+interview-prep/progress-report.html

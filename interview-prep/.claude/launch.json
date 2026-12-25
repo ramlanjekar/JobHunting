@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "voice-recorder",
+      "runtimeExecutable": "voice-tool/venv/Scripts/python.exe",
+      "runtimeArgs": ["voice-tool/server.py"],
+      "port": 8765
+    }
+  ]
+}
